@@ -17,7 +17,7 @@ ADB file explorer and tools for Windows: files, apps, screen and device details,
 - Rename, delete and create folders on both sides; on the PC, deleted items go to the Recycle Bin where the drive has one
 - Picture previews in both panes (right-click to turn them off)
 - Cancel one copy, drop queued ones, and retry what failed
-- My apps: add your public GitHub repositories and install the APK of their newest release with one click, picked for the device's processor
+- My apps: add your public GitHub repositories and install the APK of their newest release that has one with one click, picked for the device's processor
 - List the apps you installed, open them on the device, uninstall them or save their APK
 - Updates itself from GitHub releases when you close it (can be turned off). Only the released exe does, in a folder it may write to; a build of your own only says there is a newer version
 - App icons, names, package names and versions in the app list, read by a small helper that is copied to the device, run and removed (`src/helper/AppNames.java`)

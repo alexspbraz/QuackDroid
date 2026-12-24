@@ -70,13 +70,34 @@ static class MyApps
         return true;
     }
 
-    /// <summary>Null when there is no release with an APK.</summary>
+    /// <summary>The newest release with an APK; null when there is none. A repository can release its other programs
+    /// on their own, so the one GitHub calls latest need not be the Android one.</summary>
     public static async Task<AppRelease> Latest(string repo, CancellationToken ct)
     {
-        using var answer = await web.GetAsync($"https://api.github.com/repos/{repo}/releases/latest", ct);
-        if (answer.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
-        answer.EnsureSuccessStatusCode();
-        return Parse(await answer.Content.ReadAsStringAsync(ct), repo);
+        async Task<string> Get(string what)
+        {
+            using var answer = await web.GetAsync($"https://api.github.com/repos/{repo}/{what}", ct);
+            if (answer.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+            answer.EnsureSuccessStatusCode();
+            return await answer.Content.ReadAsStringAsync(ct);
+        }
+        // The list only when needed: GitHub allows a stranger 60 questions an hour.
+        return await Get("releases/latest") is { } latest && Parse(latest, repo) is { } found ? found
+            : await Get("releases?per_page=100") is { } all ? Newest(all, repo) : null;
+    }
+
+    /// <summary>The first in GitHub's list, newest first, that has an APK and is meant for everyone.</summary>
+    public static AppRelease Newest(string json, string repo)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.EnumerateArray()
+                .Where(r => !(r.TryGetProperty("draft", out var d) && d.ValueKind == JsonValueKind.True)
+                    && !(r.TryGetProperty("prerelease", out var p) && p.ValueKind == JsonValueKind.True))
+                .Select(r => Parse(r.GetRawText(), repo)).FirstOrDefault(r => r != null);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException) { return null; }
     }
 
     public static async Task Download(AppRelease release, Apk apk, string folder, CancellationToken ct, Action<long, long> progress = null)
