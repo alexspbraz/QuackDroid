@@ -1,0 +1,633 @@
+<Window x:Class="QuackDroid.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:QuackDroid"
+        Title="QuackDroid" Icon="{DynamicResource Logo}" Width="1280" Height="760" MinWidth="1060" MinHeight="520"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
+        Background="{DynamicResource Side}" Foreground="{DynamicResource Text}" FontFamily="{StaticResource Ui}" FontSize="13">
+  <Window.TaskbarItemInfo><TaskbarItemInfo x:Name="Taskbar" /></Window.TaskbarItemInfo>
+  <Window.InputBindings>
+    <KeyBinding Key="U" Modifiers="Ctrl" Command="{Binding UploadFiles}" />
+    <KeyBinding Key="D" Modifiers="Ctrl" Command="{Binding Download}" />
+  </Window.InputBindings>
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="Show" />
+    <DataTemplate x:Key="Card">
+              <!-- The app's one flourish: a storage location looks like the card it is, clipped corner and contacts included. -->
+              <Button Height="84" Width="224" Margin="6,0,6,12" Click="PlaceClicked" ToolTip="{Binding Tip}"
+                      AutomationProperties.Name="{Binding Spoken}" AutomationProperties.HelpText="{Binding Place.Path}" FocusVisualStyle="{StaticResource Focus}">
+                <Button.Template>
+                  <ControlTemplate TargetType="Button">
+                    <Grid>
+                      <Path x:Name="Body" Data="{Binding Shape}" Fill="{DynamicResource Raised}" Stroke="{DynamicResource Edge}" />
+                      <Path x:Name="Lit" Data="{Binding Shape}" Fill="{DynamicResource Hover}" Visibility="Collapsed" />
+                      <ItemsControl ItemsSource="{Binding Contacts}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,28,0" Focusable="False">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate><DataTemplate><Rectangle Width="5" Height="14" RadiusX="1" RadiusY="1" Margin="3,0,0,0" Fill="{DynamicResource Bill}" /></DataTemplate></ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <StackPanel Margin="14,10,14,0">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock x:Name="Title" TextTrimming="CharacterEllipsis" MaxWidth="118" Text="{Binding Place.Name}" Foreground="{DynamicResource Soft}" />
+                          <TextBlock x:Name="Tick" Text="&#xE73E;" Style="{StaticResource Icon}" FontSize="12" Margin="8,0,0,0" Foreground="{DynamicResource OnAccent}" Visibility="Collapsed" />
+                        </StackPanel>
+                        <DockPanel Margin="0,4,0,8">
+                          <TextBlock x:Name="Total" DockPanel.Dock="Right" Text="{Binding Total}" FontFamily="{StaticResource Din}" Foreground="{DynamicResource Soft}" VerticalAlignment="Bottom" Margin="0,0,0,2" />
+                          <TextBlock x:Name="Figure" TextTrimming="CharacterEllipsis" Text="{Binding Free}" FontFamily="{StaticResource Din}" FontSize="20" Foreground="{DynamicResource Text}" />
+                        </DockPanel>
+                        <ProgressBar x:Name="Level" Style="{StaticResource Bar}" Maximum="1" Value="{Binding Used, Mode=OneWay}" Focusable="False" Visibility="{Binding Known, Converter={StaticResource Show}}" />
+                      </StackPanel>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Lit" Property="Visibility" Value="Visible" /></Trigger>
+                      <!-- Without contacts beside it, a name has the whole width. -->
+                      <DataTrigger Binding="{Binding Contacts.Length}" Value="0"><Setter TargetName="Title" Property="MaxWidth" Value="174" /></DataTrigger>
+                      <DataTrigger Binding="{Binding Full}" Value="True"><Setter TargetName="Level" Property="Foreground" Value="{DynamicResource DangerInk}" /></DataTrigger>
+                      <DataTrigger Binding="{Binding Current}" Value="True">
+                        <Setter TargetName="Body" Property="Fill" Value="{DynamicResource Accent}" />
+                        <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource OnAccentSoft}" />
+                        <Setter TargetName="Tick" Property="Visibility" Value="Visible" />
+                        <Setter TargetName="Total" Property="Foreground" Value="{DynamicResource OnAccentSoft}" />
+                        <Setter TargetName="Figure" Property="Foreground" Value="{DynamicResource OnAccent}" />
+                        <Setter TargetName="Level" Property="Foreground" Value="{DynamicResource Bill}" />
+                        <Setter TargetName="Level" Property="Background" Value="{DynamicResource BillTrack}" />
+                      </DataTrigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Button.Template>
+              </Button>
+    </DataTemplate>
+    <!-- One entry of the side rail. Tag holds the icon, Content the label. -->
+    <Style x:Key="Nav" TargetType="RadioButton">
+      <Setter Property="GroupName" Value="Pages" />
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+      <Setter Property="ToolTip" Value="{Binding Content, RelativeSource={RelativeSource Self}}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Back" CornerRadius="8" Background="Transparent" Padding="0,6">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{TemplateBinding Tag}" Style="{StaticResource Icon}" FontSize="19" HorizontalAlignment="Center" />
+                <ContentPresenter HorizontalAlignment="Center" Margin="4,3,4,0" TextElement.FontSize="11" Visibility="{DynamicResource NavLabels}" />
+              </StackPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Hover}" /></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Accent}" />
+                <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- A line of text that opens the choices under it. -->
+    <Style x:Key="Summary" TargetType="ToggleButton">
+      <Setter Property="Foreground" Value="{DynamicResource Soft}" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="Over" Background="Transparent" CornerRadius="5" Padding="4,3" Margin="-4,2,0,0"><ContentPresenter /></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Over" Property="Background" Value="{DynamicResource Hover}" /></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- Something to do, one click from Home. Tag holds the icon. -->
+    <Style x:Key="Tile" TargetType="Button" BasedOn="{StaticResource Outlined}">
+      <Setter Property="Height" Value="Auto" />
+      <Setter Property="MinHeight" Value="66" />
+      <Setter Property="Margin" Value="6,0,6,12" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="10">
+              <Border x:Name="Over" CornerRadius="9" Padding="14,8">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Left" Text="{TemplateBinding Tag}" Style="{StaticResource Icon}" FontSize="22" Foreground="{DynamicResource Ink}" Margin="0,0,14,0" />
+                  <ContentPresenter VerticalAlignment="Center" />
+                </DockPanel>
+              </Border>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Over" Property="Background" Value="{DynamicResource Hover}" /></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4" /></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <ContextMenu x:Key="PcMenu">
+      <MenuItem Header="{local:T 'Open'}" Command="{Binding PcPane.Open}" InputGestureText="Enter" />
+      <MenuItem Header="{local:T 'Copy to device'}" Command="{Binding CopyToDevice}" />
+      <MenuItem Header="{local:T 'Install on device'}" Command="{Binding Install}" />
+      <Separator />
+      <MenuItem Header="{local:T 'Copy path'}" Command="{Binding PcPane.CopyPath}" />
+      <MenuItem Header="{local:T 'Search in subfolders'}" Command="{Binding PcSearch}" />
+      <MenuItem Header="{local:T 'Show folder sizes'}" Command="{Binding PcSizes}" />
+      <MenuItem Header="{local:T 'Pin this folder'}" Command="{Binding PcPin}" />
+      <MenuItem Header="{local:T 'New folder'}" Command="{Binding PcNewFolder}" InputGestureText="Ctrl+Shift+N" />
+      <MenuItem Header="{local:T 'Rename'}" Command="{Binding PcRename}" InputGestureText="F2" />
+      <MenuItem Header="{local:T 'Delete'}" Command="{Binding PcDelete}" InputGestureText="Del" />
+      <Separator />
+      <MenuItem Header="{local:T 'Show thumbnails'}" Command="{Binding ToggleThumbnails}" IsChecked="{Binding ThumbnailsOn, Mode=OneWay}" />
+    </ContextMenu>
+    <ContextMenu x:Key="PhoneMenu">
+      <MenuItem Header="{local:T 'Open'}" Command="{Binding PhonePane.Open}" InputGestureText="Enter" />
+      <MenuItem Header="{local:T 'Copy to PC'}" Command="{Binding CopyToPc}" />
+      <MenuItem Header="{local:T 'Download to another folder'}" Command="{Binding Download}" InputGestureText="Ctrl+D" />
+      <Separator />
+      <MenuItem Header="{local:T 'Upload files'}" Command="{Binding UploadFiles}" InputGestureText="Ctrl+U" />
+      <MenuItem Header="{local:T 'Upload folder'}" Command="{Binding UploadFolder}" />
+      <MenuItem Header="{local:T 'New folder'}" Command="{Binding NewFolder}" InputGestureText="Ctrl+Shift+N" />
+      <Separator />
+      <MenuItem Header="{local:T 'Copy path'}" Command="{Binding PhonePane.CopyPath}" />
+      <MenuItem Header="{local:T 'Search in subfolders'}" Command="{Binding PhoneSearch}" />
+      <MenuItem Header="{local:T 'Show folder sizes'}" Command="{Binding PhoneSizes}" />
+      <MenuItem Header="{local:T 'Pin this folder'}" Command="{Binding PhonePin}" />
+      <MenuItem Header="{local:T 'Rename'}" Command="{Binding Rename}" InputGestureText="F2" />
+      <MenuItem Header="{local:T 'Delete'}" Command="{Binding Delete}" InputGestureText="Del" />
+      <Separator />
+      <MenuItem Header="{local:T 'Show thumbnails'}" Command="{Binding ToggleThumbnails}" IsChecked="{Binding ThumbnailsOn, Mode=OneWay}" />
+    </ContextMenu>
+  </Window.Resources>
+
+  <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /></Grid.ColumnDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+
+    <DockPanel x:Name="Rail" LastChildFill="False" Grid.RowSpan="3" MinWidth="84" Margin="6,8" AllowDrop="True" Background="Transparent" DragEnter="DragApk" DragOver="DragApk" DragLeave="DragApkLeft" Drop="DropApk">
+      <StackPanel DockPanel.Dock="Top">
+        <RadioButton x:Name="NavHome" Style="{StaticResource Nav}" Tag="&#xE80F;" Content="{local:T 'Home'}" Checked="NavChecked" />
+        <RadioButton x:Name="NavFiles" Style="{StaticResource Nav}" Tag="&#xE8B7;" Content="{local:T 'Files'}" Checked="NavChecked" />
+        <RadioButton x:Name="NavApps" Style="{StaticResource Nav}" Tag="&#xE71D;" Content="{local:T 'Apps'}" Checked="NavChecked" />
+        <RadioButton x:Name="NavScreen" Style="{StaticResource Nav}" Tag="&#xE722;" Content="{local:T 'Screen'}" Checked="NavChecked" />
+        <RadioButton x:Name="NavLogs" Style="{StaticResource Nav}" Tag="&#xE9D9;" Content="{local:T 'Logs'}" Checked="NavChecked" />
+        <RadioButton x:Name="NavDevice" Style="{StaticResource Nav}" Tag="&#xE946;" Content="{local:T 'Device'}" Checked="NavChecked" />
+      </StackPanel>
+      <Button x:Name="RailButton" DockPanel.Dock="Bottom" Style="{StaticResource Tool}" Click="RailClicked" />
+      <RadioButton x:Name="NavSettings" DockPanel.Dock="Bottom" Style="{StaticResource Nav}" Tag="&#xE713;" Content="{local:T 'Settings'}" Checked="NavChecked" />
+    </DockPanel>
+
+    <DockPanel Grid.Column="1" Margin="12,8">
+      <Button x:Name="WifiButton" DockPanel.Dock="Right" Style="{StaticResource Outlined}" Height="36" Tag="&#xE701;" Content="{local:T 'Connect over the network'}" Command="{Binding Connect}" />
+      <ComboBox x:Name="Devices" Visibility="Collapsed" DockPanel.Dock="Left" HorizontalAlignment="Left" Height="36" Width="260" Margin="0,0,12,0" AutomationProperties.Name="{local:T 'Device'}" SelectionChanged="DeviceChosen">
+        <ComboBox.ItemTemplate>
+          <DataTemplate>
+            <DockPanel>
+              <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" Foreground="{DynamicResource Soft}" Margin="0,0,8,0" />
+              <TextBlock Text="{Binding}" ToolTip="{Binding Serial}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            </DockPanel>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </DockPanel>
+
+    <Border Grid.Column="1" Grid.Row="1" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Edge}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
+      <DockPanel>
+        <Border x:Name="ErrorBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource DangerBg}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="6" Margin="16,12,16,0" Padding="12,6,6,6">
+          <DockPanel>
+            <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" Foreground="{DynamicResource DangerInk}" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource Tool}" Tag="&#xE711;" Click="DismissError" ToolTip="{local:T 'Dismiss'}" AutomationProperties.Name="{local:T 'Dismiss'}" VerticalAlignment="Top" />
+            <Button x:Name="RetryButton" DockPanel.Dock="Right" Visibility="Collapsed" Style="{StaticResource Outlined}" Content="{local:T 'Retry'}" Click="RetryClicked" VerticalAlignment="Top" Margin="8,0" />
+            <TextBox x:Name="ErrorText" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="120" VerticalScrollBarVisibility="Auto" Background="Transparent" BorderThickness="0" Margin="4,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.LiveSetting="Assertive" local:Announce.Text="{Binding Text, RelativeSource={RelativeSource Self}}" />
+          </DockPanel>
+        </Border>
+
+        <Grid>
+          <ScrollViewer x:Name="HomePage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <DockPanel Margin="18,20" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <!-- Files and APKs let go here are sent without opening any folder. -->
+              <Grid DockPanel.Dock="Right" Width="250" Margin="12,0,6,12" AllowDrop="True" Background="Transparent" DragEnter="DragSend" DragOver="DragSend" DragLeave="DragApkLeft" Drop="DropSend">
+                <Rectangle Stroke="{DynamicResource Ink}" StrokeThickness="2" StrokeDashArray="4 3" RadiusX="12" RadiusY="12" />
+                <StackPanel VerticalAlignment="Center" Margin="18">
+                  <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="34" Foreground="{DynamicResource Ink}" HorizontalAlignment="Center" />
+                  <TextBlock Text="{local:T 'Drop files here'}" FontFamily="{StaticResource Din}" FontSize="18" TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,8" />
+                  <TextBlock Text="{local:T 'They go to Download on the device. APK files are installed.'}" Foreground="{DynamicResource Soft}" TextAlignment="Center" TextWrapping="Wrap" />
+                  <Button Style="{StaticResource Primary}" HorizontalAlignment="Center" Margin="0,14,0,0" Content="{local:T 'Choose files'}" Command="{Binding ChooseFiles}" />
+                </StackPanel>
+              </Grid>
+              <StackPanel Width="472">
+                <DockPanel Margin="6,0,6,16">
+                  <Image Source="{DynamicResource Logo}" Width="72" Height="72" Margin="0,0,16,0" />
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="HomeName" Style="{StaticResource Title}" FontSize="26" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="HomeFacts" FontSize="14" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </DockPanel>
+                <local:ButtonRow x:Name="Places" Focusable="False" ItemTemplate="{StaticResource Card}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </local:ButtonRow>
+                <UniformGrid Columns="2">
+                  <Button Style="{StaticResource Tile}" Tag="&#xE722;" Command="{Binding Screenshot}" AutomationProperties.Name="{local:T 'Take screenshot'}">
+                    <StackPanel>
+                      <TextBlock Text="{local:T 'Take screenshot'}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Text="{local:T 'Saved on this PC'}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Button>
+                  <Button Style="{StaticResource Tile}" Tag="&#xE7F4;" Command="{Binding ShowScreen}" AutomationProperties.Name="{local:T 'Show the screen'}">
+                    <StackPanel>
+                      <TextBlock Text="{local:T 'Show the screen'}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Text="{local:T 'See and control it here'}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Button>
+                  <Button Style="{StaticResource Tile}" Tag="&#xEB9F;" Command="{Binding Camera}" AutomationProperties.Name="{local:T 'Camera photos'}">
+                    <StackPanel>
+                      <TextBlock Text="{local:T 'Camera photos'}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Text="{local:T 'Open them in Files'}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Button>
+                  <Button Style="{StaticResource Tile}" Tag="&#xE71D;" Command="{Binding InstallApk}" AutomationProperties.Name="{local:T 'Install an app'}">
+                    <StackPanel>
+                      <TextBlock Text="{local:T 'Install an app'}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Text="{local:T 'Choose an APK on this PC'}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Button>
+                </UniformGrid>
+              </StackPanel>
+            </DockPanel>
+          </ScrollViewer>
+
+          <Grid x:Name="Browser" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition MinWidth="380" /><ColumnDefinition Width="Auto" /><ColumnDefinition MinWidth="380" />
+            </Grid.ColumnDefinitions>
+            <local:FilePane x:Name="Pc">
+              <local:FilePane.Tools>
+                <StackPanel Orientation="Horizontal">
+                  <Button Style="{StaticResource Tool}" Tag="&#xE8F4;" Command="{Binding PcNewFolder}" ToolTip="{local:T 'New folder (Ctrl+Shift+N)'}" AutomationProperties.Name="{local:T 'New folder on this PC'}" />
+                  <Button Style="{StaticResource Tool}" Tag="&#xE8AC;" Command="{Binding PcRename}" ToolTip="{local:T 'Rename (F2)'}" AutomationProperties.Name="{local:T 'Rename on this PC'}" />
+                  <Button Style="{StaticResource Tool}" Tag="&#xE74D;" Command="{Binding PcDelete}" ToolTip="{local:T 'Delete (Del)'}" AutomationProperties.Name="{local:T 'Delete on this PC'}" />
+                  <Button Style="{StaticResource Primary}" Content="{local:T 'Copy to device &#x2192;'}" Margin="8,0,0,0" ToolTip="{local:T 'Copy the selected items into the folder open on the right'}" Command="{Binding CopyToDevice}" />
+                </StackPanel>
+              </local:FilePane.Tools>
+            </local:FilePane>
+            <Rectangle Grid.Column="1" Width="1" Fill="{DynamicResource Edge}" />
+            <GridSplitter Grid.Column="1" Width="9" HorizontalAlignment="Center" ResizeBehavior="PreviousAndNext" Background="Transparent" FocusVisualStyle="{StaticResource Focus}" AutomationProperties.Name="{local:T 'Width of the two sides'}" />
+            <local:FilePane x:Name="Phone" Grid.Column="2">
+              <local:FilePane.Tools>
+                <StackPanel Orientation="Horizontal">
+                  <Button Style="{StaticResource Tool}" Tag="&#xE8F4;" Command="{Binding NewFolder}" ToolTip="{local:T 'New folder (Ctrl+Shift+N)'}" AutomationProperties.Name="{local:T 'New folder'}" />
+                  <Button Style="{StaticResource Tool}" Tag="&#xE8AC;" Command="{Binding Rename}" ToolTip="{local:T 'Rename (F2)'}" AutomationProperties.Name="{local:T 'Rename'}" />
+                  <Button Style="{StaticResource Tool}" Tag="&#xE74D;" Command="{Binding Delete}" ToolTip="{local:T 'Delete (Del)'}" AutomationProperties.Name="{local:T 'Delete'}" />
+                  <Button Style="{StaticResource Primary}" Content="{local:T '&#x2190; Copy to PC'}" Command="{Binding CopyToPc}" Margin="8,0,0,0" ToolTip="{local:T 'Copy the selected items into the folder open on the left'}" />
+                </StackPanel>
+              </local:FilePane.Tools>
+            </local:FilePane>
+          </Grid>
+
+          <local:AppsPage x:Name="AppList" Visibility="Collapsed" AllowDrop="True" Background="Transparent" PreviewDragEnter="DragApkFirst" PreviewDragOver="DragApkFirst" PreviewDrop="DropApkFirst" DragEnter="DragApk" DragOver="DragApk" DragLeave="DragApkLeft" Drop="DropApk" />
+
+          <local:LogsPage x:Name="LogList" Visibility="Collapsed" />
+
+          <ScrollViewer x:Name="ScreenPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False">
+          <Grid Margin="24,16">
+            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="300" /></Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,16,0">
+              <TextBlock Text="{local:T 'Screen capture'}" Style="{StaticResource Title}" />
+              <TextBlock Text="{local:T 'A sleeping device is woken up first.'}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" Margin="0,4,0,12" />
+              <Border x:Name="ShotRow" Style="{StaticResource CaptureRow}">
+                <StackPanel>
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE722;" FontSize="24" Foreground="{DynamicResource Ink}" Margin="0,0,16,0" />
+                    <Button DockPanel.Dock="Right" MinWidth="170" VerticalAlignment="Center" Style="{StaticResource Primary}" Content="{local:T 'Take screenshot'}" Command="{Binding Screenshot}" />
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{local:T 'Screenshot'}" FontSize="15" FontWeight="SemiBold" />
+                      <ToggleButton x:Name="ShotMore" Style="{StaticResource Summary}">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock x:Name="ShotSummary" TextWrapping="Wrap" MaxWidth="300" />
+                          <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="10" Margin="6,2,0,0" />
+                        </StackPanel>
+                      </ToggleButton>
+                    </StackPanel>
+                  </DockPanel>
+                  <WrapPanel x:Name="ShotOptions" Margin="40,0,0,0" Visibility="{Binding IsChecked, ElementName=ShotMore, Converter={StaticResource Show}}" />
+                </StackPanel>
+              </Border>
+              <Border x:Name="RecordRow" Style="{StaticResource CaptureRow}">
+                <StackPanel>
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE714;" FontSize="24" Foreground="{DynamicResource Ink}" Margin="0,0,16,0" />
+                    <Button DockPanel.Dock="Right" MinWidth="170" VerticalAlignment="Center" x:Name="RecordButton" Style="{StaticResource Outlined}" Content="{local:T 'Start recording'}" Command="{Binding Record}" />
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{local:T 'Recording'}" FontSize="15" FontWeight="SemiBold" />
+                      <StackPanel x:Name="RecordLive" Visibility="Collapsed" Margin="0,4,16,0">
+                        <TextBlock x:Name="RecordTime" FontSize="17" />
+                        <ProgressBar x:Name="RecordBar" Style="{StaticResource Bar}" Foreground="{DynamicResource DangerInk}" Maximum="180" Margin="0,6,0,0" AutomationProperties.Name="{local:T 'Recording time'}" />
+                      </StackPanel>
+                      <ToggleButton x:Name="RecordMore" Style="{StaticResource Summary}">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock x:Name="RecordSummary" TextWrapping="Wrap" MaxWidth="300" />
+                          <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="10" Margin="6,2,0,0" />
+                        </StackPanel>
+                      </ToggleButton>
+                    </StackPanel>
+                  </DockPanel>
+                  <WrapPanel x:Name="RecordOptions" Margin="40,0,0,0" Visibility="{Binding IsChecked, ElementName=RecordMore, Converter={StaticResource Show}}" />
+                </StackPanel>
+              </Border>
+              <Border x:Name="MirrorRow" Style="{StaticResource CaptureRow}">
+                <StackPanel>
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="24" Foreground="{DynamicResource Ink}" Margin="0,0,16,0" />
+                    <Button DockPanel.Dock="Right" MinWidth="170" VerticalAlignment="Center" Style="{StaticResource Outlined}" Content="{local:T 'Show the screen'}" Command="{Binding ShowScreen}" />
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{local:T 'Live screen'}" FontSize="15" FontWeight="SemiBold" />
+                      <ToggleButton x:Name="MirrorMore" Style="{StaticResource Summary}">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock x:Name="MirrorSummary" TextWrapping="Wrap" MaxWidth="300" />
+                          <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="10" Margin="6,2,0,0" />
+                        </StackPanel>
+                      </ToggleButton>
+                    </StackPanel>
+                  </DockPanel>
+                  <WrapPanel x:Name="MirrorOptions" Margin="40,0,0,0" Visibility="{Binding IsChecked, ElementName=MirrorMore, Converter={StaticResource Show}}" />
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource CaptureRow}">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE7FC;" FontSize="24" Foreground="{DynamicResource Ink}" Margin="0,0,16,0" />
+                  <Button DockPanel.Dock="Right" MinWidth="170" VerticalAlignment="Center" Style="{StaticResource Outlined}" Content="{local:T 'Open remote'}" Click="RemoteClicked" />
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{local:T 'Remote control'}" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock Text="{local:T 'Works without showing the screen'}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+              <DockPanel Margin="0,4,0,0">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Tool}" Content="{local:T 'Open folder'}" Click="OpenFolderClicked" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Tool}" Content="{local:T 'Change'}" Click="ChangeFolderClicked" AutomationProperties.Name="{local:T 'Change the capture folder'}" />
+                <TextBlock x:Name="FolderText" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+              </DockPanel>
+            </StackPanel>
+            <Border Grid.Column="1" Style="{StaticResource CaptureRow}" VerticalAlignment="Top" Margin="0">
+              <StackPanel>
+                <TextBlock Text="{local:T 'Last capture'}" FontWeight="SemiBold" Margin="0,0,0,10" />
+                <TextBlock x:Name="NoCapture" Text="{local:T 'Screenshots and recordings appear here.'}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" TextAlignment="Center" Margin="8,60" />
+                <StackPanel x:Name="LastPanel" Visibility="Collapsed">
+                  <Grid Height="240">
+                    <Image x:Name="LastPicture" />
+                    <TextBlock x:Name="LastVideo" Style="{StaticResource Icon}" Text="&#xE714;" FontSize="48" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Grid>
+                  <TextBlock x:Name="LastName" TextTrimming="CharacterEllipsis" Margin="0,8,0,0" />
+                  <TextBlock x:Name="LastAbout" FontSize="11" Foreground="{DynamicResource Soft}" />
+                  <DockPanel Margin="0,8,0,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Outlined}" Tag="&#xE838;" Click="ShowLastClicked" Margin="8,0,0,0" ToolTip="{local:T 'Show in folder'}" AutomationProperties.Name="{local:T 'Show in folder'}" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Outlined}" Tag="&#xE8C8;" Click="CopyLastClicked" Margin="8,0,0,0" ToolTip="{local:T 'Copy'}" AutomationProperties.Name="{local:T 'Copy'}" />
+                    <Button Style="{StaticResource Outlined}" Content="{local:T 'Open'}" Click="OpenLastClicked" />
+                  </DockPanel>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </Grid>
+          </ScrollViewer>
+
+          <ScrollViewer x:Name="DevicePage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <DockPanel Margin="24,16" MaxWidth="940">
+              <StackPanel DockPanel.Dock="Right" Width="236" Margin="10,0,0,0">
+                <Border x:Name="BatteryCard" Visibility="Collapsed" Style="{StaticResource CaptureRow}" Width="224" Padding="14,10" Margin="0,0,0,12">
+                  <StackPanel>
+                    <TextBlock Text="{local:T 'Battery'}" Foreground="{DynamicResource Soft}" />
+                    <TextBlock x:Name="BatteryLevel" FontFamily="{StaticResource Din}" FontSize="22" />
+                    <TextBlock x:Name="BatteryAbout" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <ProgressBar x:Name="BatteryBar" Style="{StaticResource Bar}" Maximum="100" Focusable="False" AutomationProperties.Name="{local:T 'Battery'}" />
+                  </StackPanel>
+                </Border>
+                <local:ButtonRow x:Name="DevicePlaces" Focusable="False" ItemTemplate="{StaticResource Card}" />
+              </StackPanel>
+              <StackPanel>
+                <DockPanel Margin="0,0,0,12">
+                  <Button DockPanel.Dock="Right" x:Name="DisconnectButton" Style="{StaticResource Outlined}" Content="{local:T 'Disconnect'}" Command="{Binding Disconnect}" Margin="8,0,0,0" />
+                  <Button DockPanel.Dock="Right" Style="{StaticResource Outlined}" Tag="&#xE8C8;" Content="{local:T 'Copy details'}" Command="{Binding CopyDetails}" />
+                  <TextBlock x:Name="DeviceName" Style="{StaticResource Title}" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <Border Style="{StaticResource CaptureRow}" Padding="16,4">
+                  <ItemsControl x:Name="Facts" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border BorderBrush="{DynamicResource Edge}" BorderThickness="0,0,0,1" Padding="0,4">
+                          <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="170" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Label}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Border>
+              </StackPanel>
+            </DockPanel>
+          </ScrollViewer>
+
+          <ScrollViewer x:Name="SettingsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <Grid Margin="24,16" MaxWidth="900" HorizontalAlignment="Left">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="500" /><ColumnDefinition Width="16" /><ColumnDefinition /></Grid.ColumnDefinitions>
+              <StackPanel>
+                <TextBlock Text="{local:T 'Settings'}" Style="{StaticResource Title}" Margin="0,0,0,12" />
+                <TextBlock Text="{local:T 'Appearance'}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <Border Style="{StaticResource CaptureRow}" Padding="16,12">
+                  <StackPanel>
+                    <DockPanel>
+                      <Border DockPanel.Dock="Right" Style="{StaticResource Segments}"><StackPanel x:Name="Themes" Orientation="Horizontal" /></Border>
+                      <TextBlock Text="{local:T 'Theme'}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <Rectangle Height="1" Fill="{DynamicResource Edge}" Margin="0,10" />
+                    <DockPanel>
+                      <WrapPanel x:Name="AccentList" DockPanel.Dock="Right" MaxWidth="340" HorizontalAlignment="Right" />
+                      <TextBlock Text="{local:T 'Accent colour'}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </DockPanel>
+                    <Rectangle Height="1" Fill="{DynamicResource Edge}" Margin="0,10" />
+                    <DockPanel>
+                      <ComboBox x:Name="LanguageList" DockPanel.Dock="Right" MinWidth="180" Height="32" VerticalAlignment="Center" AutomationProperties.Name="{local:T 'Language'}" />
+                      <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="{local:T 'Language'}" />
+                        <TextBlock Text="{local:T 'A new language applies the next time the app starts.'}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </DockPanel>
+                  </StackPanel>
+                </Border>
+                <TextBlock Text="{local:T 'Files'}" FontWeight="SemiBold" Margin="0,4,0,6" />
+                <Border Style="{StaticResource CaptureRow}" Padding="16,12">
+                  <StackPanel>
+                    <DockPanel>
+                    <CheckBox Command="{Binding ToggleThumbnails}" IsChecked="{Binding ThumbnailsOn, Mode=OneWay}" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="{local:T 'Show thumbnails'}" />
+                    <TextBlock Text="{local:T 'Show thumbnails'}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                  </DockPanel>
+                    <Rectangle Height="1" Fill="{DynamicResource Edge}" Margin="0,10" />
+                    <DockPanel>
+                      <Button DockPanel.Dock="Right" Style="{StaticResource Outlined}" Content="{local:T 'Change'}" Click="ChangeFolderClicked" VerticalAlignment="Center" />
+                      <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="{local:T 'Screenshots and recordings'}" />
+                        <TextBlock x:Name="SettingsFolder" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </DockPanel>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+              <StackPanel Grid.Column="2" Margin="0,45,0,0">
+                <TextBlock Text="{local:T 'Updates'}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <Border Style="{StaticResource CaptureRow}" Padding="16,12">
+                  <StackPanel>
+                    <TextBlock x:Name="VersionText" FontWeight="SemiBold" />
+                    <TextBlock x:Name="UpdateText" Style="{StaticResource Live}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                    <Button x:Name="CheckButton" Style="{StaticResource Outlined}" Content="{local:T 'Check for updates'}" Click="CheckUpdateClicked" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                    <Button x:Name="RestartButton" Style="{StaticResource Primary}" Content="{local:T 'Restart and update'}" Click="RestartClicked" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                    <Rectangle Height="1" Fill="{DynamicResource Edge}" Margin="0,10" />
+                    <DockPanel>
+                    <CheckBox x:Name="CheckAtStart" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="{local:T 'Check for updates when the app starts'}" />
+                    <TextBlock Text="{local:T 'Check for updates when the app starts'}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                  </DockPanel>
+                    <Rectangle Height="1" Fill="{DynamicResource Edge}" Margin="0,10" />
+                    <DockPanel>
+                    <CheckBox x:Name="InstallByItself" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="{local:T 'Install updates automatically'}" />
+                    <TextBlock Text="{local:T 'Install updates automatically'}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                  </DockPanel>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </Grid>
+          </ScrollViewer>
+
+        <Grid x:Name="Notice">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+          <DockPanel Margin="24,16" MaxWidth="820" VerticalAlignment="Center">
+            <!-- A drawing of the question the device is asking. -->
+            <Border x:Name="NoticePhone" Visibility="Collapsed" DockPanel.Dock="Right" Width="190" Height="300" Margin="28,0,0,0" CornerRadius="24" BorderThickness="3" BorderBrush="{DynamicResource Edge}" VerticalAlignment="Center">
+              <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="11,0" VerticalAlignment="Center">
+                <StackPanel>
+                  <TextBlock Text="{local:T 'Allow USB debugging?'}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                  <DockPanel Margin="0,8,0,10">
+                    <TextBlock Text="&#xE73A;" Style="{StaticResource Icon}" FontSize="12" Margin="0,3,6,0" VerticalAlignment="Top" />
+                    <TextBlock Text="{local:T 'Always allow from this computer'}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                  </DockPanel>
+                  <Border BorderBrush="{DynamicResource Ink}" BorderThickness="2" CornerRadius="6" Padding="10,3" HorizontalAlignment="Right">
+                    <TextBlock Text="{local:T 'Allow'}" Foreground="{DynamicResource Ink}" />
+                  </Border>
+                </StackPanel>
+              </Border>
+            </Border>
+            <StackPanel VerticalAlignment="Center">
+              <DockPanel Margin="0,0,0,16">
+                <Image Source="{DynamicResource Logo}" Width="80" Height="80" Margin="0,0,18,0" />
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock x:Name="NoticeTitle" TextWrapping="Wrap" Style="{StaticResource Title}" FontSize="26" AutomationProperties.LiveSetting="Polite" local:Announce.Text="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                  <TextBlock x:Name="NoticeText" FontSize="14" LineHeight="22" TextWrapping="Wrap" Foreground="{DynamicResource Soft}" Margin="0,4,0,0" />
+                </StackPanel>
+              </DockPanel>
+              <ItemsControl x:Name="NoticeSteps" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,0,0,12">
+                      <TextBlock Text="{Binding Number}" FontFamily="{StaticResource Din}" FontSize="18" Width="28" Foreground="{DynamicResource Ink}" />
+                      <TextBlock Text="{Binding Text}" FontSize="15" LineHeight="23" TextWrapping="Wrap" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Border x:Name="NoticeHint" Visibility="Collapsed" Style="{StaticResource CaptureRow}">
+                <StackPanel>
+                  <TextBlock Text="{local:T 'No question on the screen?'}" FontWeight="SemiBold" />
+                  <TextBlock Text="{local:T 'Unplug the cable and plug it in again, or connect over the network again.'}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+              <StackPanel x:Name="NoticeCards" Visibility="Collapsed">
+                <Border Style="{StaticResource CaptureRow}">
+                  <StackPanel>
+                    <TextBlock Text="{local:T 'Once per device: turn on developer options'}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{local:T 'Settings, About (on a TV: System, About): press the build number seven times.'}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Border>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                  <Border Style="{StaticResource CaptureRow}">
+                    <StackPanel>
+                      <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBlock Text="&#xE88E;" Style="{StaticResource Icon}" FontSize="18" Foreground="{DynamicResource Ink}" Margin="0,0,8,0" />
+                        <TextBlock Text="{local:T 'With a cable'}" FontWeight="SemiBold" />
+                      </StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                      <TextBlock Text="1" FontFamily="{StaticResource Din}" FontSize="16" Foreground="{DynamicResource Ink}" Width="22" />
+                      <TextBlock Text="{local:T 'In Developer options, turn on USB debugging.'}" TextWrapping="Wrap" LineHeight="21" />
+                    </DockPanel>
+                    <DockPanel Margin="0,0,0,8">
+                      <TextBlock Text="2" FontFamily="{StaticResource Din}" FontSize="16" Foreground="{DynamicResource Ink}" Width="22" />
+                      <TextBlock Text="{local:T 'Plug the device into this PC.'}" TextWrapping="Wrap" LineHeight="21" />
+                    </DockPanel>
+                    <DockPanel Margin="0,0,0,8">
+                      <TextBlock Text="3" FontFamily="{StaticResource Din}" FontSize="16" Foreground="{DynamicResource Ink}" Width="22" />
+                      <TextBlock Text="{local:T 'Accept “Allow USB debugging” on its screen.'}" TextWrapping="Wrap" LineHeight="21" />
+                    </DockPanel>
+                    </StackPanel>
+                  </Border>
+                  <Border Grid.Column="2" Style="{StaticResource CaptureRow}">
+                    <DockPanel>
+                      <Button x:Name="NoticeConnect" DockPanel.Dock="Bottom" HorizontalAlignment="Left" Style="{StaticResource Primary}" Height="34" Margin="0,8,0,0" Content="{local:T 'Connect over the network'}" Command="{Binding Connect}" />
+                      <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                          <TextBlock Text="&#xE701;" Style="{StaticResource Icon}" FontSize="18" Foreground="{DynamicResource Ink}" Margin="0,0,8,0" />
+                          <TextBlock Text="{local:T 'Over the network'}" FontWeight="SemiBold" />
+                        </StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                      <TextBlock Text="1" FontFamily="{StaticResource Din}" FontSize="16" Foreground="{DynamicResource Ink}" Width="22" />
+                      <TextBlock Text="{local:T 'In Developer options, turn on Wireless debugging. On a TV: USB or Network debugging.'}" TextWrapping="Wrap" LineHeight="21" />
+                    </DockPanel>
+                    <DockPanel Margin="0,0,0,8">
+                      <TextBlock Text="2" FontFamily="{StaticResource Din}" FontSize="16" Foreground="{DynamicResource Ink}" Width="22" />
+                      <TextBlock Text="{local:T 'Use the same network as this PC.'}" TextWrapping="Wrap" LineHeight="21" />
+                    </DockPanel>
+                      </StackPanel>
+                    </DockPanel>
+                  </Border>
+                </Grid>
+              </StackPanel>
+              <Button x:Name="NoticeButton" HorizontalAlignment="Left" Style="{StaticResource Primary}" Height="36" Margin="0,8,0,0" Click="NoticeClicked" />
+            </StackPanel>
+          </DockPanel>
+          </ScrollViewer>
+        </Grid>
+        </Grid>
+      </DockPanel>
+    </Border>
+
+        <Border x:Name="Footer" Grid.Row="2" Grid.Column="1" Background="{DynamicResource Bg}" Visibility="Collapsed" BorderBrush="{DynamicResource Edge}" BorderThickness="1,1,0,0" Padding="16,0">
+          <StackPanel>
+            <Grid x:Name="TransferStrip" Visibility="Collapsed" Margin="0,12,0,4">
+              <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+              <StackPanel VerticalAlignment="Center" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="StripClicked" ToolTip="{local:T 'Show the files'}">
+                <DockPanel Margin="0,0,0,8">
+                  <TextBlock x:Name="TransferFigures" DockPanel.Dock="Right" FontFamily="{StaticResource Din}" FontSize="14" Margin="16,0,0,0" />
+                  <TextBlock x:Name="TransferName" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <ProgressBar x:Name="Progress" Style="{StaticResource Bar}" Maximum="1" AutomationProperties.Name="{local:T 'Transfer progress'}" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="16,0,0,0">
+                <Button x:Name="QueueButton" Visibility="Collapsed" Style="{StaticResource Outlined}" Content="{local:T 'Queue'}" Click="QueueClicked" Margin="0,0,8,0" />
+                <Button x:Name="CurrentButton" Visibility="Collapsed" Style="{StaticResource Outlined}" Content="{local:T 'Cancel this one'}" Click="CancelCurrentClicked" Margin="0,0,8,0" />
+                <Button Style="{StaticResource Outlined}" x:Name="CancelButton" Content="{local:T 'Cancel'}" Click="CancelClicked" />
+              </StackPanel>
+            </Grid>
+            <Grid Height="32">
+              <TextBlock x:Name="Status" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                <!-- A long path is cut off here; the tooltip has all of it. -->
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock" BasedOn="{StaticResource Live}">
+                    <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                    <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="ToolTip" Value="{x:Null}" /></Trigger></Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+  </Grid>
+</Window>

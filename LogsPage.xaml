@@ -1,0 +1,69 @@
+<UserControl x:Class="QuackDroid.LogsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:QuackDroid">
+  <DockPanel Margin="24,16">
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{local:T 'Save to PC'}" Click="SaveClicked" Margin="8,0,0,0" />
+      <Button DockPanel.Dock="Right" Style="{StaticResource Outlined}" Content="{local:T 'Clear'}" Click="ClearClicked" Margin="8,0,0,0" />
+      <Button x:Name="PauseButton" DockPanel.Dock="Right" Style="{StaticResource Outlined}" Tag="&#xE769;" Content="{local:T 'Pause'}" Click="PauseClicked" Margin="8,0,0,0" />
+      <TextBlock x:Name="Count" DockPanel.Dock="Right" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" />
+      <TextBlock Text="{local:T 'Device logs'}" Style="{StaticResource Title}" TextTrimming="CharacterEllipsis" />
+    </DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+      <Border DockPanel.Dock="Left" Style="{StaticResource Segments}" Margin="0,0,8,0">
+        <StackPanel x:Name="Levels" Orientation="Horizontal">
+          <RadioButton Style="{StaticResource Segment}" GroupName="LogLevel" Content="{local:T 'Everything'}" IsChecked="True" Checked="LevelChanged" />
+          <RadioButton Style="{StaticResource Segment}" GroupName="LogLevel" Content="{local:T 'Warnings and errors'}" Checked="LevelChanged" />
+          <RadioButton Style="{StaticResource Segment}" GroupName="LogLevel" Content="{local:T 'Errors'}" Checked="LevelChanged" />
+          <RadioButton Style="{StaticResource Segment}" GroupName="LogLevel" Content="{local:T 'Crashes'}" Checked="LevelChanged" />
+        </StackPanel>
+      </Border>
+      <Grid>
+        <TextBox x:Name="Filter" Height="32" Padding="30,5,8,5" TextChanged="FilterChanged" AutomationProperties.Name="{local:T 'Filter logs'}" ToolTip="{local:T 'Show only lines containing this text'}" />
+        <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Muted}" IsHitTestVisible="False" HorizontalAlignment="Left" Margin="10,0,0,0" />
+        <TextBlock x:Name="FilterHint" Text="{local:T 'Filter'}" Foreground="{DynamicResource Muted}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="33,0,0,0" />
+      </Grid>
+    </DockPanel>
+    <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Foreground="{DynamicResource Soft}" Margin="0,8,0,0" TextWrapping="Wrap">
+      <TextBlock.Style>
+        <Style TargetType="TextBlock" BasedOn="{StaticResource Live}">
+          <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
+        </Style>
+      </TextBlock.Style>
+    </TextBlock>
+    <!-- The whole of the chosen line: the columns above cut long ones off. -->
+    <Border x:Name="Picked" DockPanel.Dock="Bottom" Visibility="Collapsed" Style="{StaticResource CaptureRow}" Margin="0,8,0,0" Padding="12,8">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Style="{StaticResource Outlined}" Tag="&#xE8C8;" Content="{local:T 'Copy'}" Command="Copy" CommandTarget="{Binding ElementName=List}" VerticalAlignment="Center" />
+        <TextBlock DockPanel.Dock="Right" Text="{local:T 'Scrolling waits while a line is selected'}" FontSize="12" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" MaxWidth="220" TextWrapping="Wrap" Margin="12,0" />
+        <TextBox x:Name="PickedText" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="66" VerticalScrollBarVisibility="Auto" Background="Transparent" BorderThickness="0" FontFamily="Consolas" FontSize="12" VerticalAlignment="Center" AutomationProperties.Name="{local:T 'Chosen line'}" />
+      </DockPanel>
+    </Border>
+    <ListBox x:Name="List" SelectionMode="Extended" Background="Transparent" BorderBrush="{DynamicResource Edge}" FontFamily="Consolas" FontSize="12" AutomationProperties.Name="{local:T 'Log lines'}" ScrollViewer.HorizontalScrollBarVisibility="Auto" SelectionChanged="ShowPicked">
+      <ListBox.ItemContainerStyle>
+        <!-- Tight lines: a log is read by the screenful. -->
+        <Style TargetType="ListBoxItem" BasedOn="{StaticResource Row}">
+          <Setter Property="Padding" Value="4,0" />
+        </Style>
+      </ListBox.ItemContainerStyle>
+      <ListBox.ItemTemplate>
+        <DataTemplate>
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="92" /><ColumnDefinition Width="22" /><ColumnDefinition Width="170" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding Time}" Foreground="{DynamicResource Soft}" />
+            <TextBlock Grid.Column="1" Text="{Binding Letter}" FontWeight="Bold" />
+            <TextBlock Grid.Column="2" Text="{Binding Tag}" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
+            <TextBlock Grid.Column="3" Text="{Binding Message}">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                  <Style.Triggers><DataTrigger Binding="{Binding Bad}" Value="True"><Setter Property="Foreground" Value="{DynamicResource DangerInk}" /></DataTrigger></Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

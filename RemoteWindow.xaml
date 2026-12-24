@@ -1,0 +1,43 @@
+<Window Icon="{DynamicResource Logo}" x:Class="QuackDroid.RemoteWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:QuackDroid"
+        Title="{local:T 'Remote control'}" Width="300" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner" UseLayoutRounding="True"
+        Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}" FontFamily="{StaticResource Ui}" FontSize="14">
+  <StackPanel Margin="16">
+    <DockPanel Margin="0,0,0,12">
+      <Button x:Name="Power" DockPanel.Dock="Right" Style="{StaticResource Outlined}" Width="44" Height="36" Padding="0" Tag="&#xE7E8;" CommandParameter="26" Click="Clicked" ToolTip="{local:T 'Power'}" AutomationProperties.Name="{local:T 'Power'}" />
+      <TextBlock x:Name="DeviceName" Style="{StaticResource Heading}" FontSize="16" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+    </DockPanel>
+    <StackPanel x:Name="Pad">
+      <Border Style="{StaticResource CaptureRow}" Padding="6" Margin="0,0,0,12">
+        <UniformGrid Rows="3" Columns="3">
+          <Border />
+          <Button x:Name="UpKey" Style="{StaticResource Tool}" Height="64" Margin="4" Padding="0" Tag="&#xE70E;" CommandParameter="19" Click="Clicked" ToolTip="{local:T 'Up'}" AutomationProperties.Name="{local:T 'Up'}" />
+          <Border />
+          <Button x:Name="LeftKey" Style="{StaticResource Tool}" Height="64" Margin="4" Padding="0" Tag="&#xE76B;" CommandParameter="21" Click="Clicked" ToolTip="{local:T 'Left'}" AutomationProperties.Name="{local:T 'Left'}" />
+          <Button x:Name="OkKey" Style="{StaticResource Primary}" Height="64" Margin="4" Padding="0" Content="{local:T 'OK'}" CommandParameter="23" Click="Clicked" ToolTip="{local:T 'OK (Enter)'}" />
+          <Button x:Name="RightKey" Style="{StaticResource Tool}" Height="64" Margin="4" Padding="0" Tag="&#xE76C;" CommandParameter="22" Click="Clicked" ToolTip="{local:T 'Right'}" AutomationProperties.Name="{local:T 'Right'}" />
+          <Border />
+          <Button x:Name="DownKey" Style="{StaticResource Tool}" Height="64" Margin="4" Padding="0" Tag="&#xE70D;" CommandParameter="20" Click="Clicked" ToolTip="{local:T 'Down'}" AutomationProperties.Name="{local:T 'Down'}" />
+        </UniformGrid>
+      </Border>
+      <UniformGrid Columns="3" Margin="0,0,0,8">
+        <Button x:Name="BackKey" Style="{StaticResource Outlined}" Height="44" Margin="4" Padding="0" Tag="&#xE72B;" CommandParameter="4" Click="Clicked" ToolTip="{local:T 'Back (Backspace)'}" AutomationProperties.Name="{local:T 'Back'}" />
+        <Button x:Name="HomeKey" Style="{StaticResource Outlined}" Height="44" Margin="4" Padding="0" Tag="&#xE80F;" CommandParameter="3" Click="Clicked" ToolTip="{local:T 'Home'}" AutomationProperties.Name="{local:T 'Home'}" />
+        <Button Style="{StaticResource Outlined}" Height="44" Margin="4" Padding="0" Tag="&#xE700;" CommandParameter="82" Click="Clicked" ToolTip="{local:T 'Menu'}" AutomationProperties.Name="{local:T 'Menu'}" />
+      </UniformGrid>
+      <UniformGrid Columns="3" Margin="0,0,0,8">
+        <Button Style="{StaticResource Outlined}" Height="44" Margin="4" Padding="0" Tag="&#xE738;" CommandParameter="25" Click="Clicked" ToolTip="{local:T 'Volume down'}" AutomationProperties.Name="{local:T 'Volume down'}" />
+        <Button Style="{StaticResource Outlined}" Height="44" Margin="4" Padding="0" Tag="&#xE74F;" CommandParameter="164" Click="Clicked" ToolTip="{local:T 'Mute'}" AutomationProperties.Name="{local:T 'Mute'}" />
+        <Button Style="{StaticResource Outlined}" Height="44" Margin="4" Padding="0" Tag="&#xE710;" CommandParameter="24" Click="Clicked" ToolTip="{local:T 'Volume up'}" AutomationProperties.Name="{local:T 'Volume up'}" />
+      </UniformGrid>
+      <UniformGrid Columns="3">
+        <Button Style="{StaticResource Outlined}" Height="44" Margin="4" Padding="0" Tag="&#xEB9E;" CommandParameter="89" Click="Clicked" ToolTip="{local:T 'Rewind'}" AutomationProperties.Name="{local:T 'Rewind'}" />
+        <Button Style="{StaticResource Outlined}" Height="44" Margin="4" Padding="0" Tag="&#xE768;" CommandParameter="85" Click="Clicked" ToolTip="{local:T 'Play or pause'}" AutomationProperties.Name="{local:T 'Play or pause'}" />
+        <Button Style="{StaticResource Outlined}" Height="44" Margin="4" Padding="0" Tag="&#xEB9D;" CommandParameter="90" Click="Clicked" ToolTip="{local:T 'Fast forward'}" AutomationProperties.Name="{local:T 'Fast forward'}" />
+      </UniformGrid>
+    </StackPanel>
+    <TextBlock x:Name="Status" Style="{StaticResource Live}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" MinHeight="20" Margin="0,8,0,0" />
+  </StackPanel>
+</Window>

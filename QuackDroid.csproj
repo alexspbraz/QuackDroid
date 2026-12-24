@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <!-- The console calls that stop a scrcpy recording are generated code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>QuackDroid</AssemblyName>
+    <Version>1.0.0</Version>
+    <RootNamespace>QuackDroid</RootNamespace>
+    <ApplicationIcon>duck.ico</ApplicationIcon>
+    <!-- Keeps local folder names out of the published files. -->
+    <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
+    <!-- Application.ThemeMode is marked experimental. -->
+    <NoWarn>WPF0001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Draws the pairing QR code. MIT. -->
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="duck-head.svg" />
+    <!-- A new file here is a new language: nothing else to change. -->
+    <EmbeddedResource Include="Languages\*.json" LogicalName="Languages/%(Filename).json" WithCulture="false" />
+    <!-- The self-test reads the sources to see that Languages\template.json has every text. Shipped too, about 280 KB: release.ps1 tests the very exe it packs, and the sources are GPL anyway. -->
+    <EmbeddedResource Include="*.cs;*.xaml" LogicalName="src/%(Filename)%(Extension)" WithCulture="false" />
+    <!-- Reads app names on the device; built from helper\AppNames.java. -->
+    <EmbeddedResource Include="helper\AppNames.dex" LogicalName="AppNames.dex" />
+    <!-- Presses keys for the remote control; built from helper\KeyServer.java. -->
+    <EmbeddedResource Include="helper\KeyServer.dex" LogicalName="KeyServer.dex" />
+    <Using Include="System.IO" />
+  </ItemGroup>
+</Project>

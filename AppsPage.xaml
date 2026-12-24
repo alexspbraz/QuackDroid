@@ -1,0 +1,151 @@
+<UserControl x:Class="QuackDroid.AppsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:QuackDroid">
+  <DockPanel Margin="24,16">
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+      <Button x:Name="RefreshButton" DockPanel.Dock="Right" Style="{StaticResource Tool}" Tag="&#xE72C;" Command="{Binding Refresh}" ToolTip="{local:T 'Read the list again'}" AutomationProperties.Name="{local:T 'Refresh the app list'}" />
+      <StackPanel Orientation="Horizontal">
+        <Border Style="{StaticResource Segments}">
+          <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="InstalledTab" GroupName="AppViews" Style="{StaticResource Segment}" Content="{local:T 'Installed apps'}" Checked="ViewChosen" />
+            <RadioButton x:Name="GetTab" GroupName="AppViews" Style="{StaticResource Segment}" Content="{local:T 'Get apps'}" Checked="ViewChosen" />
+          </StackPanel>
+        </Border>
+        <TextBlock x:Name="Count" Style="{StaticResource Live}" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" Margin="10,0,0,0" />
+      </StackPanel>
+    </DockPanel>
+    <Grid>
+  <Grid x:Name="InstalledView">
+    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="290" /></Grid.ColumnDefinitions>
+    <DockPanel Margin="0,0,16,0">
+      <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+        <TextBox x:Name="Filter" Height="32" Padding="30,5,8,5" TextChanged="FilterChanged" AutomationProperties.Name="{local:T 'Filter apps'}" ToolTip="{local:T 'Show only names containing this text'}" />
+        <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Muted}" IsHitTestVisible="False" HorizontalAlignment="Left" Margin="10,0,0,0" />
+        <TextBlock x:Name="FilterHint" Text="{local:T 'Filter by name or package'}" Foreground="{DynamicResource Muted}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="33,0,0,0" />
+      </Grid>
+      <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Foreground="{DynamicResource Soft}" Margin="0,8,0,0" TextWrapping="Wrap">
+        <TextBlock.Style>
+          <Style TargetType="TextBlock" BasedOn="{StaticResource Live}">
+            <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
+          </Style>
+        </TextBlock.Style>
+      </TextBlock>
+      <Grid>
+        <ListBox x:Name="List" SelectionMode="Extended" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="ShowChosen" KeyDown="ListKey" ItemContainerStyle="{StaticResource Row}" AutomationProperties.Name="{local:T 'Installed apps'}">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <DockPanel>
+                <Grid DockPanel.Dock="Left" Width="32" Height="32" Margin="0,0,12,0" VerticalAlignment="Center">
+                  <!-- Behind the icon: it shows when there is none. -->
+                  <TextBlock Text="&#xE71D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers><DataTrigger Binding="{Binding Icon}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                  <Image Source="{Binding Icon}" />
+                </Grid>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Version}" MaxWidth="150" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Title}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Under}" FontSize="11" Foreground="{DynamicResource Soft}" TextTrimming="CharacterEllipsis">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock">
+                        <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock x:Name="EmptyText" TextWrapping="Wrap" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Margin="24" Foreground="{DynamicResource Soft}" FontSize="14" />
+      </Grid>
+    </DockPanel>
+
+    <!-- What is selected, and what can be done with it. -->
+    <Border Grid.Column="1" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="10" Background="{DynamicResource Raised}" Padding="16">
+      <Grid>
+        <TextBlock x:Name="NoneText" Text="{local:T 'Select an app on the left to see its details.'}" TextWrapping="Wrap" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" TextAlignment="Center" />
+        <DockPanel x:Name="Side" Visibility="Collapsed">
+          <StackPanel DockPanel.Dock="Bottom">
+            <Button x:Name="OpenButton" Style="{StaticResource Outlined}" Height="34" Content="{local:T 'Open on device'}" Command="{Binding Open}" Margin="0,8,0,0" />
+            <Button Style="{StaticResource Primary}" Height="34" Content="{local:T 'Save APK to PC'}" Command="{Binding Save}" Margin="0,8,0,0" />
+            <Button Style="{StaticResource Outlined}" Height="34" Foreground="{DynamicResource DangerInk}" Content="{local:T 'Uninstall'}" Command="{Binding Uninstall}" Margin="0,8,0,0" />
+          </StackPanel>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel>
+              <ItemsControl x:Name="SideIcons" Focusable="False">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate><Image Source="{Binding}" Width="48" Height="48" Margin="0,0,6,0" /></DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock x:Name="SideTitle" FontFamily="{StaticResource Din}" FontSize="18" TextWrapping="Wrap" Margin="0,10,0,4" />
+              <TextBlock x:Name="SideText" Foreground="{DynamicResource Soft}" FontSize="12" TextWrapping="Wrap" LineHeight="20" />
+              <ItemsControl x:Name="SideFacts" Margin="0,8,0,0" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border BorderBrush="{DynamicResource Edge}" BorderThickness="0,1,0,0" Padding="0,4">
+                      <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="96" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" Margin="0,0,6,0" />
+                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="12" TextWrapping="Wrap" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Grid>
+    </Border>
+  </Grid>
+
+  <DockPanel x:Name="GetView" Visibility="Collapsed">
+    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="10" Background="{DynamicResource Raised}" Padding="16,12" Margin="0,0,0,16">
+      <DockPanel>
+        <Button x:Name="InstallButton" DockPanel.Dock="Right" Style="{StaticResource Outlined}" Tag="&#xE710;" Content="{local:T 'Install APK'}" VerticalAlignment="Center" Margin="12,0,0,0" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{local:T 'APK file on this PC'}" FontSize="14" TextWrapping="Wrap" />
+          <TextBlock Text="{local:T 'Choose one, or drop it anywhere on this page.'}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <TextBlock DockPanel.Dock="Top" Text="{local:T 'My apps'}" FontFamily="{StaticResource Din}" FontSize="18" />
+          <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <Button x:Name="AddButton" DockPanel.Dock="Right" Style="{StaticResource Outlined}" Tag="&#xE710;" Content="{local:T 'Add'}" Click="AddClicked" Margin="8,0,0,0" />
+            <Grid>
+              <TextBox x:Name="RepoBox" TextChanged="RepoChanged" Height="32" Padding="8,5" ToolTip="{local:T 'GitHub repository: owner/name or its link'}" AutomationProperties.Name="{local:T 'GitHub repository: owner/name or its link'}" KeyDown="RepoKey" />
+              <TextBlock x:Name="RepoHint" Text="{local:T 'GitHub repository: owner/name or its link'}" Foreground="{DynamicResource Muted}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="11,0,8,0" TextTrimming="CharacterEllipsis" />
+            </Grid>
+          </DockPanel>
+          <TextBlock x:Name="MineStatus" DockPanel.Dock="Bottom" Style="{StaticResource Live}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,8,0,0">
+            <StackPanel>
+              <TextBlock x:Name="NoMine" Text="{local:T 'Add your public GitHub repositories. The APK of their newest release is installed from here.'}" TextWrapping="Wrap" Foreground="{DynamicResource Soft}" />
+              <ItemsControl x:Name="MyList" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border BorderBrush="{DynamicResource Edge}" BorderThickness="0,0,0,1" Padding="0,6">
+                      <DockPanel ToolTip="{Binding Repo}">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Tool}" Tag="&#xE711;" Click="RemoveClicked" ToolTip="{local:T 'Remove from this list'}" AutomationProperties.Name="{Binding RemoveName}" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{local:T 'Install'}" IsEnabled="{Binding Found}" Click="InstallMineClicked" AutomationProperties.Name="{Binding InstallName}" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,6,0">
+                          <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontSize="12" />
+                          <TextBlock Text="{Binding Line}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Soft}" />
+                        </StackPanel>
+                      </DockPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+  </DockPanel>
+    </Grid>
+  </DockPanel>
+</UserControl>
