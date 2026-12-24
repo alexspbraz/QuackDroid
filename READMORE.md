@@ -20,11 +20,11 @@ ADB file explorer and tools for Windows: files, apps, screen and device details,
 - My apps: add your public GitHub repositories and install the APK of their newest release with one click, picked for the device's processor
 - List the apps you installed, open them on the device, uninstall them or save their APK
 - Updates itself from GitHub releases when you close it (can be turned off). Only the released exe does, in a folder it may write to; a build of your own only says there is a newer version
-- App icons, names, package names and versions in the app list, read by a small helper that is copied to the device, run and removed (`helper/AppNames.java`)
+- App icons, names, package names and versions in the app list, read by a small helper that is copied to the device, run and removed (`src/helper/AppNames.java`)
 - Screenshot (PNG or JPEG, full or smaller) and record the device's screen into a folder you choose, with resolution and quality choices and a preview of the last capture
 - With scrcpy installed, recordings have sound (Android 11 or later; the device itself is silent meanwhile), a frame rate choice and last up to an hour instead of 3 minutes
 - Show and control the device's screen live, through [scrcpy](https://github.com/Genymobile/scrcpy), a separate program the app offers to install
-- A remote control for Android TV and Google TV (or any device): arrows, OK, Back, Home, volume, media keys and power, with the PC keyboard too. A small helper (`helper/KeyServer.java`) runs on the device while the remote is open, so keys are quick
+- A remote control for Android TV and Google TV (or any device): arrows, OK, Back, Home, volume, media keys and power, with the PC keyboard too. A small helper (`src/helper/KeyServer.java`) runs on the device while the remote is open, so keys are quick
 - Read the device's log as it is written, by severity, by text or only the crashes, and save what is shown
 - Copy from anything Windows can open: USB drives, mapped network drives, and `\\server\share` folders (More, then Open network folder). Network locations and Quick access network folders are listed under This PC
 - With a device connected by USB and Wi-Fi at once, several big files are shared between the two, about 1.5 times as fast. One file, or two of similar size, goes over USB as before
@@ -86,7 +86,7 @@ Previews of pictures on the device, a screenshot on its way to your folder, and 
 With the .NET 10 SDK:
 
 ```
-dotnet build -c Release
+dotnet build src -c Release
 ```
 
 `QuackDroid.exe --selftest log.txt` checks the parsing, the path rules and the copy engine (between temporary folders) without a device. Adding `--device SERIAL` also writes, reads and deletes a temporary folder on each storage of that device.

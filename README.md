@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/alexspbraz/QuackDroid/main/duck-head.svg" width="112" alt="QuackDroid duck">
+<img src="https://raw.githubusercontent.com/alexspbraz/QuackDroid/main/src/duck-head.svg" width="112" alt="QuackDroid duck">
 
 # QuackDroid
 
@@ -39,6 +39,12 @@ Windows 10 or 11, and Android 7 or later. The app is not code signed, so SmartSc
 ## Read more
 
 **[READMORE.md](READMORE.md)** has every feature, what the app stores and sends, what has been tested, and how to build it.
+
+## Support
+
+If QuackDroid saves you time, you can buy the duck some bread. Quack!
+
+[![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-buy%20the%20duck%20some%20bread-ff7ac8?logo=kofi&logoColor=white)](https://ko-fi.com/alexquack)
 
 ## Licence
 

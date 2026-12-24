@@ -1,11 +1,11 @@
 # Translating QuackDroid
 
-A translation is one file, `Languages/<tag>.json`, such as `pt-PT.json`, `de.json` or `zh-CN.json` (a Windows language tag).
+A translation is one file, `src/Languages/<tag>.json`, such as `pt-PT.json`, `de.json` or `zh-CN.json` (a Windows language tag).
 
-1. Copy `Languages/template.json` to `%LOCALAPPDATA%\QuackDroid\Languages\<tag>.json`. You can try it there with a released app, without building.
+1. Copy `src/Languages/template.json` to `%LOCALAPPDATA%\QuackDroid\Languages\<tag>.json`. You can try it there with a released app, without building.
 2. Put the language's own name in `_language` (for example `Português (Portugal)`), then fill in the values. Anything left empty stays English.
 3. Start the app, choose your language in Settings and start it again.
-4. Move the finished file to `Languages/` in the repository and open a pull request with just that file.
+4. Move the finished file to `src/Languages/` in the repository and open a pull request with just that file.
 
 Rules:
 
@@ -18,8 +18,8 @@ Rules:
 To check a file in the repository (no device needed):
 
 ```
-dotnet build -c Release
-Start-Process bin\Release\net10.0-windows\QuackDroid.exe -ArgumentList '--selftest', "`"$PWD\selftest.log`"" -Wait
+dotnet build src -c Release
+Start-Process src\bin\Release\net10.0-windows\QuackDroid.exe -ArgumentList '--selftest', "`"$PWD\selftest.log`"" -Wait
 Get-Content selftest.log
 ```
 
@@ -27,4 +27,4 @@ It must end with `PASS`.
 
 ## Changing texts in the code
 
-Wrap new text in `L.T("…")` or `L.N(count, "1 …", "{0} …")`, and in XAML in `{local:T '…'}`. The self-test then fails and writes the new template next to its log (`selftest.log.template.json`): copy it over `Languages/template.json` and build again.
+Wrap new text in `L.T("…")` or `L.N(count, "1 …", "{0} …")`, and in XAML in `{local:T '…'}`. The self-test then fails and writes the new template next to its log (`selftest.log.template.json`): copy it over `src/Languages/template.json` and build again.
