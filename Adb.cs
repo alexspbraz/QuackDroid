@@ -38,6 +38,13 @@ static class Adb
     /// <summary>Full path of adb.exe, or null when there is none.</summary>
     public static string Exe { get; private set; }
 
+    /// <summary>The folders winget unzips Google's platform-tools into.</summary>
+    public static IEnumerable<string> FromWinget(string packages)
+    {
+        try { return [.. Directory.GetDirectories(packages, "Google.PlatformTools*").Select(d => Path.Combine(d, "platform-tools"))]; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
+    }
+
     /// <summary>Fills in Exe. Off the window's thread: PATH can name a lost network drive.</summary>
     // The SDK copy first: an older adb earlier in PATH must not win.
     public static string Find() => Exe = new[]
@@ -45,6 +52,8 @@ static class Adb
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Android\Sdk\platform-tools"),
             Path.Combine(AppContext.BaseDirectory, "platform-tools"),
         }
+        // Not through PATH: winget changes it only for programs started afterwards.
+        .Concat(FromWinget(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WinGet\Packages")))
         .Concat((Environment.GetEnvironmentVariable("PATH") ?? "").Split(';').Select(d => d.Trim(' ', '"')))
         .Where(Path.IsPathFullyQualified)
         .Select(d => Path.Combine(d, "adb.exe")).FirstOrDefault(File.Exists);

@@ -55,6 +55,7 @@ static class Demo
         if (a[0] == "devices")
             return (0, "List\n" + State switch { "nodevice" => "", "unauthorized" => "demo unauthorized\n", _ => "demo device model:Pixel_8\ndemo2 device model:Galaxy_Tab_S9\n" }, "");
         var cmd = a[^1];
+        if (cmd.StartsWith("getprop ro.product.manufacturer")) return (0, "Google\nPixel 8\n14\n34\n  level: 82\n  temperature: 287\n", "");
         if (cmd.StartsWith("sm ")) return (0, "public:179,1 mounted 1234-ABCD\n", "");
         if (cmd.StartsWith("df ")) return (0, cmd.Contains(Card) ? "x 249737216 171966464 77770752 69% /" : "x 118013952 44040192 73973760 38% /", "");
         if (cmd.StartsWith("for d in "))

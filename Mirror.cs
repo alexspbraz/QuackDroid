@@ -10,11 +10,11 @@ static class Mirror
     // Windows' own installer, by full path so nothing else on PATH can stand in for it.
     public static string Winget => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps\winget.exe");
 
-    /// <summary>Installs scrcpy in a window of its own, where winget shows its progress and asks its questions.</summary>
-    public static async Task Install(CancellationToken ct)
+    /// <summary>Installs a winget package (scrcpy, or adb) in a window of its own, where winget shows its progress and asks its questions.</summary>
+    public static async Task Install(CancellationToken ct, string id = "Genymobile.scrcpy")
     {
         var psi = new ProcessStartInfo(Winget) { UseShellExecute = true };
-        foreach (var a in new[] { "install", "--id", "Genymobile.scrcpy", "--exact", "--source", "winget" }) psi.ArgumentList.Add(a);
+        foreach (var a in new[] { "install", "--id", id, "--exact", "--source", "winget" }) psi.ArgumentList.Add(a);
         using var process = Process.Start(psi);
         // Cancel stops the waiting only: half an installation is worse than a whole one.
         await process.WaitForExitAsync(ct);

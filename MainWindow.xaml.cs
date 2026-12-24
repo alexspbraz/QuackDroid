@@ -666,14 +666,19 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             if (Adb.Fake == null || Demo.State == "noadb")
 #endif
             {
-                ShowNotice(L.T("adb is missing"), L.T("This app talks to Android through adb, a small free tool from Google."),
+                var about = L.T("This app talks to Android through adb, a small free tool from Google.");
+                // Once: if winget did not manage it, the steps by hand are what is left.
+                if (File.Exists(Mirror.Winget) && !adbInstallTried)
+                {
+                    ShowNotice(L.T("adb is missing"), about + " " + L.T("QuackDroid can install it with Windows’ own installer (winget)."), [], L.T("Install adb"), InstallAdb);
+                    AddNoticeLink(L.T("Do it by hand"), async () => { adbInstallTried = true; await Start(); });
+                    return;
+                }
+                ShowNotice(L.T("adb is missing"), about,
                     [L.T("Download “SDK Platform-Tools for Windows” and unzip it."), L.T("Put the platform-tools folder in {0}", AppContext.BaseDirectory.TrimEnd('\\')), L.T("Press Try again.")],
                     L.T("Try again"), Start);
-                NoticeText.Inlines.Add(" ");
-                var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(L.T("Open the download page")));
-                link.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Ink");
-                link.Click += (_, _) => Process.Start(new ProcessStartInfo("https://developer.android.com/tools/releases/platform-tools") { UseShellExecute = true });
-                NoticeText.Inlines.Add(link);
+                if (File.Exists(Mirror.Winget)) AddNoticeLink(L.T("Install adb"), async () => await InstallAdb());
+                AddNoticeLink(L.T("Open the download page"), () => Process.Start(new ProcessStartInfo("https://developer.android.com/tools/releases/platform-tools") { UseShellExecute = true }));
                 return;
             }
         }
@@ -687,6 +692,31 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             poll.Start();
         }
         catch (Exception ex) { ShowNotice(L.T("adb did not start"), ex.Message, [], L.T("Try again"), Start); }
+    }
+
+    bool adbInstallTried;
+
+    void AddNoticeLink(string text, Action click)
+    {
+        NoticeText.Inlines.Add(" ");
+        var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(text));
+        link.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Ink");
+        link.Click += (_, _) => click();
+        NoticeText.Inlines.Add(link);
+    }
+
+    async Task InstallAdb()
+    {
+        if (busy) return;
+        adbInstallTried = true;
+        ShowNotice(L.T("Installing adb"), L.T("Follow the window that opened."), [], null, null);
+        // Blocked or broken on this PC: the steps by hand come next.
+        await Guard(async () =>
+        {
+            ShowWork(true, L.T("Installing adb"));
+            try { await Mirror.Install(Token, "Google.PlatformTools"); } catch (System.ComponentModel.Win32Exception) { }
+        });
+        if (!closing) await Start();
     }
 
     /// <summary>Shows the file browser, or what to do when there is no usable device.</summary>
@@ -1070,7 +1100,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
 
     // A copy stays visible, and can be cancelled, when its device goes away.
-    void ShowFooter() => Footer.Visibility = Serial != null || queue.Busy || closing ? Visibility.Visible : Visibility.Collapsed;
+    void ShowFooter() => Footer.Visibility = Serial != null || queue.Busy || closing || working && adbInstallTried && Adb.Exe == null ? Visibility.Visible : Visibility.Collapsed;
 
     // ---- Browsing ----
 

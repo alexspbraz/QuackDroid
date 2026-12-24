@@ -121,6 +121,11 @@ static class SelfTest
         Is(Once(byAddress.Serial, other, byAddress with { State = "offline" }, byName) == "other name|name|True" && Once(byName.Serial, byAddress, byName with { State = "offline" }) == "address|address|False", "the entry that works is kept");
         Is(Apps.Named([new("a.one")], "a.one\tOne\t2.5\r\n") is [{ Name: "One", Version: "2.5", Under: "a.one" }], "app versions");
         Is(Adb.Compression(@"C:\roms\Game.NSP") is ["-Z"] && Adb.Compression("/sdcard/clip.mp4") is ["-Z"] && Adb.Compression("notes.txt") is [], "compression off only for packed files");
+        var packages = Directory.CreateTempSubdirectory("quackadb").FullName;
+        Directory.CreateDirectory(Path.Combine(packages, "Google.PlatformTools_x", "platform-tools"));
+        Directory.CreateDirectory(Path.Combine(packages, "Other_x"));
+        Is(Adb.FromWinget(packages).SequenceEqual([Path.Combine(packages, "Google.PlatformTools_x", "platform-tools")]) && !Adb.FromWinget(Path.Combine(packages, "none")).Any(), "adb from winget");
+        Directory.Delete(packages, true);
         Is(new LocalSide().Free(Path.GetTempPath(), default).GetAwaiter().GetResult() > 0, "free space");
         Is(LocalFiles.ShareRoot(@"\\nas\films\new") == @"\\nas\films" && LocalFiles.ShareRoot(@"\\nas") == null && LocalFiles.ShareRoot(@"\\?\C:\x") == null && LocalFiles.ShareRoot(@"C:\films") == null, "share roots");
         Is(MyApps.Repo("https://github.com/me/my.app.git") == "me/my.app" && MyApps.Repo(" me/app ") == "me/app" && MyApps.Repo("me/..") == null && MyApps.Repo("-R/x") == null && MyApps.Repo("C:\\apps\\a.apk") == null && MyApps.Repo("me/a b") == null, "repository names");
