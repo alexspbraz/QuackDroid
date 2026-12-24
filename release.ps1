@@ -1,5 +1,8 @@
-# Builds dist\QuackDroid-<version>-win-x64.zip: one exe that needs no .NET installed.
+# Builds dist\QuackDroid-<version>-win-x64.zip (portable) and -setup.exe (installer): one exe that needs no .NET installed.
+# The installer needs Inno Setup 6 (winget install JRSoftware.InnoSetup).
 $ErrorActionPreference = 'Stop'
+$iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $iscc) { throw 'Inno Setup 6 is missing' }
 $root = $PSScriptRoot
 $version = ([xml](Get-Content "$root\src\QuackDroid.csproj")).Project.PropertyGroup.Version | Where-Object { $_ }
 # A fresh folder each time: nothing left over from an earlier build can end up in the zip.
@@ -22,5 +25,9 @@ New-Item -ItemType Directory -Force "$root\dist" | Out-Null
 $zip = "$root\dist\QuackDroid-$version-win-x64.zip"
 Compress-Archive -Path "$stage\QuackDroid.exe", "$stage\README.md", "$stage\READMORE.md", "$stage\LICENSE", "$stage\dotnet-LICENSE.txt", "$stage\dotnet-ThirdPartyNotices.txt" -DestinationPath $zip -Force
 "$((Get-FileHash $zip).Hash.ToLower())  $(Split-Path $zip -Leaf)`n" | Set-Content "$zip.sha256" -NoNewline
+& $iscc /Qp "/DVersion=$version" "/DStage=$stage" "$root\src\installer.iss"
+if ($LASTEXITCODE) { throw 'installer failed' }
 Remove-Item $stage -Recurse -Force
 "$zip  $([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB"
+$setup = "$root\dist\QuackDroid-$version-setup.exe"
+"$setup  $([math]::Round((Get-Item $setup).Length / 1MB, 1)) MB"

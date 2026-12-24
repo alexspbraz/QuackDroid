@@ -32,7 +32,7 @@ No account and no telemetry. English and Portuguese, and [you can add a language
 
 ## Get started
 
-1. Download the zip with the button at the top, unzip it and run `QuackDroid.exe`.
+1. Download with the button at the top: **setup.exe** installs it, or the **zip** is portable (unzip it and run `QuackDroid.exe`).
 2. If it says **adb is missing**, press **Install adb**. It installs Google's free tool for you.
 3. Turn on **USB debugging** or **Wireless debugging** on the device and connect it.
 

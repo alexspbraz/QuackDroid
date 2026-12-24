@@ -17,6 +17,9 @@ public partial class App : Application
         ("DangerInk", "#F2958A", "#A93226"), ("DangerFill", "#B23A2E", "#B23A2E"), ("DangerBg", "#3B2422", "#FBE9E7"),
     ];
 
+    // Held while the app runs, so that the installer and uninstaller ask for it to be closed first (installer.iss).
+    System.Threading.Mutex running;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -26,6 +29,9 @@ public partial class App : Application
             Shutdown(Task.Run(() => SelfTest.Run(e.Args, pages)).Result);
             return;
         }
+        // Refused when a copy run as administrator already holds it, which then does the job.
+        try { running = new System.Threading.Mutex(false, "QuackDroid"); }
+        catch (UnauthorizedAccessException) { }
         var light = false;
 #if DEBUG
         light = Demo.Start(e.Args);

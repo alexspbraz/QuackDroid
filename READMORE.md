@@ -97,7 +97,7 @@ dotnet build src -c Release
 
 [GPL-3.0](LICENSE).
 
-The released exe includes the .NET runtime (MIT); its licence and notices are in the zip as `dotnet-LICENSE.txt` and `dotnet-ThirdPartyNotices.txt`.
+The released exe includes the .NET runtime (MIT); its licence and notices come with the zip and the installer as `dotnet-LICENSE.txt` and `dotnet-ThirdPartyNotices.txt`.
 
 The pairing QR code is drawn by [QRCoder](https://github.com/codebude/QRCoder), which is included under the MIT licence:
 
