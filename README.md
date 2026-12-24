@@ -7,10 +7,6 @@
 **Your Android device, on your Windows PC.**<br>
 Files, apps, screen and TV remote over USB or Wi-Fi, SD cards and USB drives included.
 
-[![Latest release](https://img.shields.io/github/v/release/alexspbraz/QuackDroid?label=download&color=0f7a5a)](https://github.com/alexspbraz/QuackDroid/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/alexspbraz/QuackDroid/total?color=555555)](https://github.com/alexspbraz/QuackDroid/releases)
-[![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-555555)](LICENSE)
-
 ### [⬇ Download for Windows](https://github.com/alexspbraz/QuackDroid/releases/latest)
 
 <img src="https://raw.githubusercontent.com/alexspbraz/QuackDroid/main/docs/files.png" width="820" alt="The PC and the device side by side, ready to copy">
@@ -34,8 +30,8 @@ No account and no telemetry. English and Portuguese, and [you can add a language
 
 ## Get started
 
-1. Download the zip from the [latest release](https://github.com/alexspbraz/QuackDroid/releases/latest), unzip it and run `QuackDroid.exe`.
-2. Get [Android Platform-Tools](https://developer.android.com/tools/releases/platform-tools) (adb) if you don't have it.
+1. Download the zip with the button at the top, unzip it and run `QuackDroid.exe`.
+2. If it says **adb is missing**, press **Install adb**. It installs Google's free tool for you.
 3. Turn on **USB debugging** or **Wireless debugging** on the device and connect it.
 
 Windows 10 or 11, and Android 7 or later. The app is not code signed, so SmartScreen warns the first time: choose **More info**, then **Run anyway**.
