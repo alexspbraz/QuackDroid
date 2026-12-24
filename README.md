@@ -4,9 +4,9 @@
 
 # QuackDroid
 
-### [⬇ Download for Windows](https://github.com/alexspbraz/QuackDroid/releases/latest)
+[<img src="https://img.shields.io/badge/Download-Windows-2563C9?style=for-the-badge" height="36" alt="Download QuackDroid for Windows">](https://github.com/alexspbraz/QuackDroid/releases/latest)
 
-[![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-buy%20the%20duck%20some%20bread-ff7ac8?logo=kofi&logoColor=white)](https://ko-fi.com/alexquack)
+[<img src="https://storage.ko-fi.com/cdn/kofi2.png?v=3" height="36" alt="Support me on Ko-fi">](https://ko-fi.com/alexquack)
 
 **Your Android device, on your Windows PC.**<br>
 Files, apps, screen and TV remote over USB or Wi-Fi, SD cards and USB drives included.
