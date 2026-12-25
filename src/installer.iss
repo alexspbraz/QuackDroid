@@ -32,11 +32,11 @@ Name: "pt"; MessagesFile: "compiler:Languages\Portuguese.isl"
 [CustomMessages]
 en.Tools=Free tools QuackDroid uses, installed with Windows' own installer (winget):
 en.Adb=adb, from Google: needed to talk to your device
-en.Scrcpy=scrcpy: see and control the screen on this PC
+en.Scrcpy=scrcpy: see and control the device's screen from this PC
 en.Installing=Installing %1. Follow the window that opened.
 pt.Tools=Ferramentas gratuitas que o QuackDroid usa, instaladas com o instalador do Windows (winget):
 pt.Adb=adb, da Google: necessário para comunicar com o dispositivo
-pt.Scrcpy=scrcpy: ver e controlar o ecrã neste PC
+pt.Scrcpy=scrcpy: ver e controlar o ecrã do dispositivo a partir deste PC
 pt.Installing=A instalar o %1. Siga a janela que se abriu.
 
 [Tasks]

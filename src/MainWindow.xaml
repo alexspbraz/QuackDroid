@@ -452,7 +452,7 @@
                       <ComboBox x:Name="LanguageList" DockPanel.Dock="Right" MinWidth="180" Height="32" VerticalAlignment="Center" AutomationProperties.Name="{local:T 'Language'}" />
                       <StackPanel Margin="0,0,12,0">
                         <TextBlock Text="{local:T 'Language'}" />
-                        <TextBlock Text="{local:T 'Applies after restart.'}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                        <TextBlock Text="{local:T 'Applies after you restart the app.'}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
                       </StackPanel>
                     </DockPanel>
                   </StackPanel>
@@ -544,7 +544,7 @@
               <StackPanel x:Name="NoticeCards" Visibility="Collapsed">
                 <Border Style="{StaticResource CaptureRow}">
                   <StackPanel>
-                    <TextBlock Text="{local:T 'Once per device: turn on developer options'}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{local:T 'Once per device: turn on Developer options'}" FontWeight="SemiBold" TextWrapping="Wrap" />
                     <TextBlock Text="{local:T 'Settings, About (on a TV: System, About): press the build number seven times.'}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
                   </StackPanel>
                 </Border>

@@ -79,7 +79,7 @@ public partial class Dialog : Window
     void InputChanged(object sender, RoutedEventArgs e)
     {
         Yes.IsEnabled = Adb.ValidName(Input.Text);
-        Problem.Text = L.T("A name cannot contain “/” or be “.” or “..”");
+        Problem.Text = L.T("A name cannot contain “/” or be “.” or “..”.");
         Problem.Visibility = Input.Text.Length > 0 && !Yes.IsEnabled ? Visibility.Visible : Visibility.Collapsed;
     }
 

@@ -30,7 +30,7 @@ static class Apps
         if (!ValidPackage(package)) return;
         var said = await Adb.Quick(serial, "for c in LAUNCHER LEANBACK_LAUNCHER; do a=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.$c " + package
             + " | tail -n 1); case \"$a\" in */*) am start -n \"$a\" >/dev/null && echo opened; break;; esac; done; true", ct);
-        if (!said.Contains("opened")) throw new IOException(L.T("This app has nothing to open."));
+        if (!said.Contains("opened")) throw new IOException(L.T("This app has no screen to open."));
     }
 
     public static Task<string> DetailsText(string serial, string package, CancellationToken ct) => !ValidPackage(package) ? Task.FromResult("")
@@ -169,7 +169,7 @@ static class Apps
         int code;
         string o, e;
         try { (code, o, e) = await Adb.Run(limit.Token, "-s", serial, "uninstall", package); }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new IOException(L.T("{0}: the device did not answer. Check there whether the app is gone.", package)); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new IOException(L.T("{0}: the device did not answer. Check on the device whether the app is gone.", package)); }
         if (code != 0 || !o.Contains("Success")) throw new IOException($"{package}: {(e + o).Trim()}");
     }
 

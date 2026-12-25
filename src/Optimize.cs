@@ -495,7 +495,7 @@ static class Optimize
             // Also after Cancel or a failure halfway.
             if (!works)
                 try { await Send(restore + "; rm -f " + Armed, default); }
-                catch (IOException) { throw new IOException(L.T("No answer from the device. It undoes the DNS change within a minute.")); }
+                catch (IOException) { throw new IOException(L.T("No answer from the device. It will undo the DNS change within a minute.")); }
         }
         if (!works) throw new IOException(L.T("This network can’t reach AdGuard. Nothing changed."));
     }

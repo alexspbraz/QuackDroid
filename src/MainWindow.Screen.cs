@@ -208,7 +208,7 @@ public partial class MainWindow
         ];
         fps.Visibility = Visibility.Collapsed;
         Row(RecordOptions, RecordSummary, RecordMore, L.T("Recording"), recordBoxes);
-        var get = new Button { Content = L.T("Install scrcpy for frame rate and sound"), Margin = new(0, 8, 0, 0) };
+        var get = new Button { Content = L.T("Install scrcpy to choose the frame rate and record sound"), Margin = new(0, 8, 0, 0) };
         get.SetResourceReference(StyleProperty, "Outlined");
         get.Click += async (_, _) => { await Act(async () => await InstallScrcpy(), Phone); ShowScreenPage(); };
         RecordOptions.Children.Add(get);
@@ -255,7 +255,7 @@ public partial class MainWindow
     /// <summary>Offers to install scrcpy. Returns where it is, or null if it is still not there.</summary>
     async Task<string> InstallScrcpy()
     {
-        var about = L.T("Live screen and recording with sound need scrcpy, a free separate program.");
+        var about = L.T("The live screen and recording with sound need scrcpy, a separate free program.");
         if (File.Exists(Mirror.Winget))
         {
             if (!Dialog.Confirm(this, L.T("scrcpy is needed"), about + " " + L.T("Install it now with Windows’ own installer (winget)?"), L.T("Install scrcpy"), loses: false)) return null;

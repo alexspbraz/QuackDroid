@@ -85,7 +85,7 @@ public partial class ConnectDialog : Window
         finally { Busy(false); }
         if (scanning != cts) return;
         scanning = null;
-        if (now == null) { Say(L.T("Could not reach {0}. Turn on wireless debugging on it, or type its address below.", host), "DangerInk"); return; }
+        if (now == null) { Say(L.T("Could not reach {0}. Turn on Wireless debugging on the device, or type its address below.", host), "DangerInk"); return; }
         // Only an address can be connected to again later.
         (Connected, Serial) = (now.Contains(':') ? now : address, now);
         if (IsVisible) DialogResult = true;
@@ -174,7 +174,7 @@ public partial class ConnectDialog : Window
         scanning = null;
         if (paired == null || Connected != null) return;
         // Whatever went wrong after pairing, out of time included.
-        AskPort(paired, L.T("Paired. To connect, type the port from the Wireless debugging screen after the colon."));
+        AskPort(paired, L.T("Paired. To connect, type the port after the colon. It is shown on the Wireless debugging screen."));
     }
 
     /// <summary>Paired is not yet connected, and not every device appears by itself: finds where it listens and connects.</summary>

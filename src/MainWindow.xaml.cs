@@ -254,7 +254,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         Phone.CrumbsOf = PhoneCrumbs;
         Phone.OpenFile = DownloadChosen;
         Phone.Refreshing = LoadPlaces;
-        Phone.EmptyHint = L.T("Drop files here to upload them");
+        Phone.EmptyHint = L.T("Drop files here to copy them to the device");
         Phone.Drag = items =>
         {
             if (Phone.Dir == Folders.Drives) return;
@@ -689,7 +689,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     return;
                 }
                 ShowNotice(L.T("adb is missing"), about,
-                    [L.T("Download “SDK Platform-Tools for Windows” and unzip it."), L.T("Put the platform-tools folder in {0}", AppContext.BaseDirectory.TrimEnd('\\')), L.T("Press Try again.")],
+                    [L.T("Download “SDK Platform-Tools for Windows” and unzip it."), L.T("Put the platform-tools folder in {0}", AppContext.BaseDirectory.TrimEnd('\\')), L.T("Press “Try again”.")],
                     L.T("Try again"), Start);
                 if (File.Exists(Mirror.Winget)) AddNoticeLink(L.T("Install adb"), async () => await InstallAdb());
                 AddNoticeLink(L.T("Open the download page"), () => Process.Start(new ProcessStartInfo("https://developer.android.com/tools/releases/platform-tools") { UseShellExecute = true }));

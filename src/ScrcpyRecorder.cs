@@ -54,7 +54,7 @@ static partial class ScrcpyRecorder
         if (end.Contains("Recording complete")) return;
         if (new FileInfo(file) is { Exists: true, Length: > 0 }) throw new IOException(L.T("The recording did not finish properly and may not play: {0}", file) + "\n" + end);
         File.Delete(file);
-        throw new IOException(stop.IsCancellationRequested ? L.T("Nothing was recorded: it was stopped before the recording had started.") : L.T("The device could not record its screen.") + " " + end);
+        throw new IOException(stop.IsCancellationRequested ? L.T("Nothing was recorded: you stopped it before it had started.") : L.T("The device could not record its screen.") + " " + end);
     }
 
     /// <summary>Undoes what Interrupt leaves on. Before a child starts, which inherits it.</summary>

@@ -36,8 +36,8 @@
     <Border x:Name="Picked" DockPanel.Dock="Bottom" Visibility="Collapsed" Style="{StaticResource CaptureRow}" Margin="0,8,0,0" Padding="12,8">
       <DockPanel>
         <Button DockPanel.Dock="Right" Style="{StaticResource Outlined}" Tag="&#xE8C8;" Content="{local:T 'Copy'}" Command="Copy" CommandTarget="{Binding ElementName=List}" VerticalAlignment="Center" />
-        <TextBlock DockPanel.Dock="Right" Text="{local:T 'Scrolling waits while a line is selected'}" FontSize="12" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" MaxWidth="220" TextWrapping="Wrap" Margin="12,0" />
-        <TextBox x:Name="PickedText" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="66" VerticalScrollBarVisibility="Auto" Background="Transparent" BorderThickness="0" FontFamily="Consolas" FontSize="12" VerticalAlignment="Center" AutomationProperties.Name="{local:T 'Chosen line'}" />
+        <TextBlock DockPanel.Dock="Right" Text="{local:T 'Scrolling is paused while a line is selected'}" FontSize="12" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" MaxWidth="220" TextWrapping="Wrap" Margin="12,0" />
+        <TextBox x:Name="PickedText" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="66" VerticalScrollBarVisibility="Auto" Background="Transparent" BorderThickness="0" FontFamily="Consolas" FontSize="12" VerticalAlignment="Center" AutomationProperties.Name="{local:T 'Selected line'}" />
       </DockPanel>
     </Border>
     <ListBox x:Name="List" SelectionMode="Extended" Background="Transparent" BorderBrush="{DynamicResource Edge}" FontFamily="Consolas" FontSize="12" AutomationProperties.Name="{local:T 'Log lines'}" ScrollViewer.HorizontalScrollBarVisibility="Auto" SelectionChanged="ShowPicked">

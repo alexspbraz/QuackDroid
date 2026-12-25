@@ -55,7 +55,7 @@ public partial class App : Application
                 File.AppendAllText(log, $"{DateTime.Now:s} {x.Exception}\n");
             }
             catch (Exception io) when (io is IOException or UnauthorizedAccessException) { }
-            MessageBox.Show(L.T("Something went wrong: {0}\n\nDetails are in {1}\nIt may include file and device names.", x.Exception.Message, log), "QuackDroid", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(L.T("Something went wrong: {0}\n\nDetails are in {1}\nThat file may include file and device names.", x.Exception.Message, log), "QuackDroid", MessageBoxButton.OK, MessageBoxImage.Warning);
             telling = false;
             // Failed while starting: without a window the app would run on unseen.
             if (MainWindow is not { IsVisible: true }) Shutdown(1);
