@@ -2,7 +2,7 @@
 
 [← Back to the README](README.md)
 
-ADB file explorer and tools for Windows: files, apps, screen and device details, over USB or Wi-Fi. It uses adb, so it also reaches SD cards and USB drives.
+ADB file explorer and tools for Windows: files, apps, cleanup, screen and device details, over USB or Wi-Fi. It uses adb, so it also reaches SD cards and USB drives.
 
 ## Features
 
@@ -27,16 +27,18 @@ ADB file explorer and tools for Windows: files, apps, screen and device details,
 
 ### Optimize
 
-- Turns off preinstalled apps on Xiaomi, Samsung, Oppo, Realme, OnePlus, Motorola, vivo, Huawei, Honor, Tecno, Infinix, itel, Sony, Asus, Google Pixel, LG, Nokia, TCL, Alcatel, Lenovo, ZTE, nubia and Android TV, from a hand-picked list. You can restore them.
-- Blocks ads with AdGuard's Private DNS (Android 9 or later).
-- Sets the animation speed and clears app caches.
+- Removes preinstalled apps from a hand-picked list. Apps that take a feature with them are listed apart, under **You lose a feature**.
+- Lists for Android TV and for phones from Xiaomi (with Redmi and POCO), Samsung, Oppo, Realme, OnePlus, Motorola, vivo, iQOO, Huawei, Honor, Google Pixel, Sony, Asus, LG, Nokia, TCL, Alcatel, Lenovo, ZTE, nubia, Tecno, Infinix and itel. Other phones get the common apps.
+- Apps are turned off. Where the maker refuses, a preinstalled app is removed for your user only, keeping its data (Android 11 or later). Apps that hold your own data, such as notes or health, are never removed this way. **Restore** brings either back.
+- Blocks ads with AdGuard's Private DNS (Android 9 or later); YouTube ads stay. If AdGuard can't be reached when you turn it on, the old setting comes back. Turning it off returns to Android's default, not to another provider you had before.
+- Sets the animation speed. Clears app caches, which Android 7 does not allow.
 
 ### Screen and remote
 
 - Screenshots (PNG or JPEG) and recordings, with resolution and quality choices.
 - With scrcpy installed, recordings have sound (Android 11 or later), a frame rate choice and can last an hour instead of 3 minutes.
 - Live view and control through [scrcpy](https://github.com/Genymobile/scrcpy), which the app offers to install.
-- TV remote: arrows, OK, Back, Home, volume, media keys and power, also from the PC keyboard. It keeps the device awake unless you switch that off. A small helper (`src/helper/KeyServer.java`) makes the keys quick.
+- TV remote: arrows, OK, Back, Home, volume, media keys and power. Arrows, OK, Back and Home also work from the PC keyboard. While the remote is open it keeps the device awake, unless you switch that off. A small helper (`src/helper/KeyServer.java`) makes the keys quick.
 
 ### Device and app
 
@@ -69,13 +71,13 @@ What goes over the network:
 
 - **Updates:** at start, the app asks GitHub for a newer version and downloads it. You can turn off either. The download is checked against the published SHA-256, which catches a damaged file but not a tampered release: the app is not code signed.
 - **Get apps:** asks GitHub about your listed repositories, without signing in, at most every five minutes each. It downloads an APK when you press Install.
-- **Block ads:** sets the device, not the PC, to use AdGuard's DNS (dns.adguard-dns.com). AdGuard then sees the names the device looks up, until you turn it off.
+- **Block ads:** sets the device, not the PC, to use AdGuard's DNS (dns.adguard-dns.com). AdGuard then sees the names the device looks up, until you turn it off. When you turn it on, the device tests it by looking up a random name at sslip.io or nip.io and pinging 1.1.1.1.
 - **Reconnecting:** after QR pairing, and for devices used over the network before, the app pings the device's local address and may look for its open port (30000 to 60999). For known devices it does this at start, for two minutes after a drop, and when you return to the window.
 - **Tools:** adb talks to your devices. scrcpy starts for the live screen and, if installed, for recording. winget downloads either one if you agree.
 
 In `%LOCALAPPDATA%\QuackDroid` it keeps:
 
-- `settings.json`: window, theme, language, update choices, last folders, pinned folders, the repositories under My apps, capture choices, the folder for captures, where the last one was saved, and the addresses of the last five network devices
+- `settings.json`: window, theme, language, update choices, last folders, pinned folders, the repositories under My apps, capture choices, the keep-awake and thumbnail switches, hidden folder buttons, the last page and menu state, the folder for captures, where the last one was saved, and the addresses of the last five network devices
 - `errors.log`: unexpected errors only, which can include file and device names. It is never sent anywhere; read it before you share it
 - `update`: a new version that waits for the app to close. The version it replaced stays next to the exe as `.old` until a later start
 - `Languages`: only if you put a translation there yourself
@@ -99,6 +101,8 @@ Previews of pictures on the device, a screenshot on its way to your folder, and 
 - Copying, renaming, deleting, screenshots, recording and saving and uninstalling apps in the app: emulators with Android 7 and 16 (phone) and 9 (TV).
 - QR code pairing was tried on a Motorola phone (Android 15). The live screen connects to two Android TVs; a streaming app on them showed a black picture. The log page was tried on an emulator.
 - The TV remote was tried on an Android TV emulator, not yet on a real TV.
+- Optimize: removing and restoring apps on emulators with Android 7 and 16, ad blocking on TV emulators with Android 9 and 16, clearing caches on an emulator with Android 16. Nothing in Optimize has been changed on a real device yet, and most brand lists have not met a phone of that brand.
+- Keeping the device awake: emulators only.
 - Network folders: copying was tried; signing in to a protected share was not.
 - Windows high contrast: checked on the Files page only. Narrator: not tested yet.
 - The app is not code signed, so Windows SmartScreen warns the first time you run it.
@@ -118,6 +122,8 @@ dotnet build src -c Release
 ## Licence
 
 [GPL-3.0](LICENSE).
+
+What the Optimize lists say about each package comes from [Universal Android Debloater Next Generation](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) (GPL-3.0).
 
 The released exe includes the .NET runtime (MIT); its licence and notices come with the zip and the installer as `dotnet-LICENSE.txt` and `dotnet-ThirdPartyNotices.txt`.
 

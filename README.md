@@ -9,7 +9,7 @@
 [<img src="https://storage.ko-fi.com/cdn/kofi2.png?v=3" height="36" alt="Support me on Ko-fi">](https://ko-fi.com/alexquack)
 
 **Your Android device, on your Windows PC.**<br>
-Files, apps, screen and TV remote over USB or Wi-Fi, SD cards and USB drives included.
+Files, apps, cleanup, screen and TV remote over USB or Wi-Fi, SD cards and USB drives included.
 
 <img src="https://raw.githubusercontent.com/alexspbraz/QuackDroid/main/docs/files.png" width="820" alt="The PC and the device side by side, ready to copy">
 
@@ -24,9 +24,9 @@ Files, apps, screen and TV remote over USB or Wi-Fi, SD cards and USB drives inc
 | 📁 **Files** | Two panes, drag and drop, copy queue with speed and time left |
 | ⚡ **Faster copies** | USB and Wi-Fi together, about 1.5 times as fast for several big files |
 | 📦 **Apps** | Install APKs, save them, uninstall, get releases from GitHub |
-| 🧹 **Optimize** | Remove preinstalled apps, block ads, set animation speed |
+| 🧹 **Optimize** | Remove preinstalled apps on phones and Android TV, block ads, set animation speed |
 | 🖥️ **Screen** | Screenshots, recording, and live control with [scrcpy](https://github.com/Genymobile/scrcpy) |
-| 📺 **TV remote** | Control Android TV from the PC keyboard |
+| 📺 **TV remote** | Control Android TV from the PC keyboard and keep it awake |
 | 🔍 **Extras** | Device details, live log, search, pinned folders, light and dark themes |
 
 No account and no telemetry. English and Portuguese, and [you can add a language](TRANSLATING.md).
