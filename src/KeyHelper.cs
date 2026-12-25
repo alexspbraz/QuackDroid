@@ -39,6 +39,8 @@ sealed class KeyHelper : IDisposable
         return null;
     }
 
+    public bool Ended => shell.HasExited;
+
     async Task<string> Line() => await shell.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(10));
 
     /// <summary>False when the keys may not have arrived.</summary>

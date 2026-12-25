@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace QuackDroid;
 
@@ -12,12 +13,16 @@ public partial class RemoteWindow : Window
     string serial;
     bool sending;
     Task<KeyHelper> helper;
+    // Under 15 s, the shortest screen timeout Android offers.
+    readonly DispatcherTimer awake = new() { Interval = TimeSpan.FromSeconds(10) };
 
     public RemoteWindow()
     {
         InitializeComponent();
         Loaded += (_, _) => OkKey.Focus();
-        Closed += (_, _) => Drop();
+        awake.Tick += (_, _) => Ping();
+        awake.Start();
+        Closed += (_, _) => { awake.Stop(); Drop(); };
     }
 
     /// <summary>The device picked in the main window; null when there is none to send to.</summary>
@@ -34,6 +39,8 @@ public partial class RemoteWindow : Window
         DeviceName.Text = name;
         Pad.IsEnabled = Power.IsEnabled = to != null;
         Status.Text = to == null ? L.T("No device connected") : "";
+        // At once: the screen may be about to switch off.
+        Ping();
     }
 
     async void Drop()
@@ -41,6 +48,14 @@ public partial class RemoteWindow : Window
         var old = helper;
         helper = null;
         if (old != null) (await old)?.Dispose();
+    }
+
+    /// <summary>Key 0 is the unknown key: it does nothing but restart the screen timeout, and does not wake a device that was switched off.</summary>
+    void Ping()
+    {
+        if (KeepAwake.IsChecked != true || serial == null || sending) return;
+        waiting.Add(0);
+        Send();
     }
 
     void Clicked(object sender, RoutedEventArgs e) => Press((Button)sender, false);
@@ -88,7 +103,13 @@ public partial class RemoteWindow : Window
                 if (running != null && await running is { } quick)
                 {
                     // Not sent again: the keys may have arrived. The next ones go the slow way.
-                    if (!await quick.Press(codes) && running == helper) Drop();
+                    // A switched-off device says no to a ping, and the helper is fine. A helper that ended is not.
+                    if (!await quick.Press(codes) && running == helper)
+                    {
+                        if (codes != "0" || quick.Ended) Drop();
+                        // A ping is harmless twice, and one that comes late finds the device asleep.
+                        if (codes == "0") await Adb.Quick(to, "input keyevent 0");
+                    }
                 }
                 else await Adb.Quick(to, "input keyevent " + codes);
                 if (to == serial) Status.Text = "";

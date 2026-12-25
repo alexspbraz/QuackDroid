@@ -6,7 +6,10 @@
         Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}" FontFamily="{StaticResource Ui}" FontSize="14">
   <StackPanel Margin="24,16,24,24">
     <TextBlock x:Name="Heading" Style="{StaticResource Heading}" />
-    <TextBlock x:Name="Body" TextWrapping="Wrap" LineHeight="21" Foreground="{DynamicResource Soft}" Margin="0,8,0,0" />
+    <!-- A long list of names must not push the buttons off a small screen. -->
+    <ScrollViewer x:Name="Scroll" MaxHeight="360" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,8,0,0">
+      <TextBlock x:Name="Body" TextWrapping="Wrap" LineHeight="21" Foreground="{DynamicResource Soft}" Margin="0,0,12,0" />
+    </ScrollViewer>
     <TextBox x:Name="Input" Visibility="Collapsed" Margin="0,16,0,0" TextChanged="InputChanged" />
     <TextBlock x:Name="Problem" Style="{StaticResource Live}" TextWrapping="Wrap" Visibility="Collapsed" Foreground="{DynamicResource DangerInk}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Assertive" />
     <WrapPanel HorizontalAlignment="Right" Margin="0,16,0,0">

@@ -16,6 +16,8 @@ public partial class Dialog : Window
         Body.Text = body;
         Body.Visibility = body.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         Yes.Content = yes;
+        // Only a text that scrolls is a Tab stop: the arrow keys then move it.
+        Loaded += (_, _) => Scroll.Focusable = Scroll.ScrollableHeight > 0;
         // Read out with the button that has the keyboard: a screen reader may otherwise say only the title, not what will be lost.
         foreach (var button in new[] { Yes, No }) System.Windows.Automation.AutomationProperties.SetHelpText(button, body);
     }

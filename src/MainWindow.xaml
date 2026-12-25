@@ -169,6 +169,7 @@
         <RadioButton x:Name="NavHome" Style="{StaticResource Nav}" Tag="&#xE80F;" Content="{local:T 'Home'}" Checked="NavChecked" />
         <RadioButton x:Name="NavFiles" Style="{StaticResource Nav}" Tag="&#xE8B7;" Content="{local:T 'Files'}" Checked="NavChecked" />
         <RadioButton x:Name="NavApps" Style="{StaticResource Nav}" Tag="&#xE71D;" Content="{local:T 'Apps'}" Checked="NavChecked" />
+        <RadioButton x:Name="NavOptimize" Style="{StaticResource Nav}" Tag="&#xE9F5;" Content="{local:T 'Optimize'}" Checked="NavChecked" />
         <RadioButton x:Name="NavScreen" Style="{StaticResource Nav}" Tag="&#xE722;" Content="{local:T 'Screen'}" Checked="NavChecked" />
         <RadioButton x:Name="NavLogs" Style="{StaticResource Nav}" Tag="&#xE9D9;" Content="{local:T 'Logs'}" Checked="NavChecked" />
         <RadioButton x:Name="NavDevice" Style="{StaticResource Nav}" Tag="&#xE946;" Content="{local:T 'Device'}" Checked="NavChecked" />
@@ -211,7 +212,7 @@
                 <StackPanel VerticalAlignment="Center" Margin="18">
                   <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="34" Foreground="{DynamicResource Ink}" HorizontalAlignment="Center" />
                   <TextBlock Text="{local:T 'Drop files here'}" FontFamily="{StaticResource Din}" FontSize="18" TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,8" />
-                  <TextBlock Text="{local:T 'They go to Download on the device. APK files are installed.'}" Foreground="{DynamicResource Soft}" TextAlignment="Center" TextWrapping="Wrap" />
+                  <TextBlock Text="{local:T 'Saved to Download. APKs are installed.'}" Foreground="{DynamicResource Soft}" TextAlignment="Center" TextWrapping="Wrap" />
                   <Button Style="{StaticResource Primary}" HorizontalAlignment="Center" Margin="0,14,0,0" Content="{local:T 'Choose files'}" Command="{Binding ChooseFiles}" />
                 </StackPanel>
               </Grid>
@@ -236,7 +237,7 @@
                   <Button Style="{StaticResource Tile}" Tag="&#xE7F4;" Command="{Binding ShowScreen}" AutomationProperties.Name="{local:T 'Show the screen'}">
                     <StackPanel>
                       <TextBlock Text="{local:T 'Show the screen'}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
-                      <TextBlock Text="{local:T 'See and control it here'}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                      <TextBlock Text="{local:T 'View and control'}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
                     </StackPanel>
                   </Button>
                   <Button Style="{StaticResource Tile}" Tag="&#xEB9F;" Command="{Binding Camera}" AutomationProperties.Name="{local:T 'Camera photos'}">
@@ -286,6 +287,7 @@
 
           <local:AppsPage x:Name="AppList" Visibility="Collapsed" AllowDrop="True" Background="Transparent" PreviewDragEnter="DragApkFirst" PreviewDragOver="DragApkFirst" PreviewDrop="DropApkFirst" DragEnter="DragApk" DragOver="DragApk" DragLeave="DragApkLeft" Drop="DropApk" />
 
+          <local:OptimizePage x:Name="Optimizer" Visibility="Collapsed" />
           <local:LogsPage x:Name="LogList" Visibility="Collapsed" />
 
           <ScrollViewer x:Name="ScreenPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False">
@@ -293,7 +295,7 @@
             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="300" /></Grid.ColumnDefinitions>
             <StackPanel Margin="0,0,16,0">
               <TextBlock Text="{local:T 'Screen capture'}" Style="{StaticResource Title}" />
-              <TextBlock Text="{local:T 'A sleeping device is woken up first.'}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" Margin="0,4,0,12" />
+              <TextBlock Text="{local:T 'Wakes the device first.'}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" Margin="0,4,0,12" />
               <Border x:Name="ShotRow" Style="{StaticResource CaptureRow}">
                 <StackPanel>
                   <DockPanel>
@@ -358,7 +360,7 @@
                   <Button DockPanel.Dock="Right" MinWidth="170" VerticalAlignment="Center" Style="{StaticResource Outlined}" Content="{local:T 'Open remote'}" Click="RemoteClicked" />
                   <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="{local:T 'Remote control'}" FontSize="15" FontWeight="SemiBold" />
-                    <TextBlock Text="{local:T 'Works without showing the screen'}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                    <TextBlock Text="{local:T 'No screen mirroring needed'}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
                   </StackPanel>
                 </DockPanel>
               </Border>
@@ -371,7 +373,7 @@
             <Border Grid.Column="1" Style="{StaticResource CaptureRow}" VerticalAlignment="Top" Margin="0">
               <StackPanel>
                 <TextBlock Text="{local:T 'Last capture'}" FontWeight="SemiBold" Margin="0,0,0,10" />
-                <TextBlock x:Name="NoCapture" Text="{local:T 'Screenshots and recordings appear here.'}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" TextAlignment="Center" Margin="8,60" />
+                <TextBlock x:Name="NoCapture" Text="{local:T 'No captures yet'}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" TextAlignment="Center" Margin="8,60" />
                 <StackPanel x:Name="LastPanel" Visibility="Collapsed">
                   <Grid Height="240">
                     <Image x:Name="LastPicture" />
@@ -450,7 +452,7 @@
                       <ComboBox x:Name="LanguageList" DockPanel.Dock="Right" MinWidth="180" Height="32" VerticalAlignment="Center" AutomationProperties.Name="{local:T 'Language'}" />
                       <StackPanel Margin="0,0,12,0">
                         <TextBlock Text="{local:T 'Language'}" />
-                        <TextBlock Text="{local:T 'A new language applies the next time the app starts.'}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                        <TextBlock Text="{local:T 'Applies after restart.'}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
                       </StackPanel>
                     </DockPanel>
                   </StackPanel>

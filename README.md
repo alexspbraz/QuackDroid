@@ -24,6 +24,7 @@ Files, apps, screen and TV remote over USB or Wi-Fi, SD cards and USB drives inc
 | 📁 **Files** | Two panes, drag and drop, copy queue with speed and time left |
 | ⚡ **Faster copies** | USB and Wi-Fi together, about 1.5 times as fast for several big files |
 | 📦 **Apps** | Install APKs, save them, uninstall, get releases from GitHub |
+| 🧹 **Optimize** | Remove preinstalled apps, block ads, set animation speed |
 | 🖥️ **Screen** | Screenshots, recording, and live control with [scrcpy](https://github.com/Genymobile/scrcpy) |
 | 📺 **TV remote** | Control Android TV from the PC keyboard |
 | 🔍 **Extras** | Device details, live log, search, pinned folders, light and dark themes |

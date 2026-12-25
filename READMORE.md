@@ -6,35 +6,47 @@ ADB file explorer and tools for Windows: files, apps, screen and device details,
 
 ## Features
 
-- Home: take a screenshot, show the screen, open the camera photos, install an app, or drop files to send them to Download
-- This PC and the device side by side: copy either way with a button or by dragging
-- Browse internal storage, SD cards and USB drives, with the free space of each
-- Drop files and folders from Explorer to upload them
-- Install APKs: drop them on Home, on the Apps page or on the menu at the far left, choose them with a button, or right-click them in the PC pane
-- When files exist: replace all, only the changed ones, or skip. "Only changed" takes a newer date, or another size with the same date; a file that is newer at the destination stays, and the question says how many there are
-- Picks up the window, the folders and the Wi-Fi devices where you left them; a Wi-Fi device that dropped is connected again, also when its port has changed
-- Copies run in the background, one after another, with speed and time left; browse on while they do
-- Rename, delete and create folders on both sides; on the PC, deleted items go to the Recycle Bin where the drive has one
-- Picture previews in both panes (right-click to turn them off)
-- Cancel one copy, drop queued ones, and retry what failed
-- My apps: add your public GitHub repositories and install the APK of their newest release that has one with one click, picked for the device's processor
-- List the apps you installed, open them on the device, uninstall them or save their APK
-- Updates itself from GitHub releases when you close it (can be turned off). Only the released exe does, in a folder it may write to; a build of your own only says there is a newer version
-- App icons, names, package names and versions in the app list, read by a small helper that is copied to the device, run and removed (`src/helper/AppNames.java`)
-- Screenshot (PNG or JPEG, full or smaller) and record the device's screen into a folder you choose, with resolution and quality choices and a preview of the last capture
-- With scrcpy installed, recordings have sound (Android 11 or later; the device itself is silent meanwhile), a frame rate choice and last up to an hour instead of 3 minutes
-- Show and control the device's screen live, through [scrcpy](https://github.com/Genymobile/scrcpy), a separate program the app offers to install
-- A remote control for Android TV and Google TV (or any device): arrows, OK, Back, Home, volume, media keys and power, with the PC keyboard too. A small helper (`src/helper/KeyServer.java`) runs on the device while the remote is open, so keys are quick
-- Read the device's log as it is written, by severity, by text or only the crashes, and save what is shown
-- Copy from anything Windows can open: USB drives, mapped network drives, and `\\server\share` folders (More, then Open network folder). Network locations and Quick access network folders are listed under This PC
-- With a device connected by USB and Wi-Fi at once, several big files are shared between the two, about 1.5 times as fast. One file, or two of similar size, goes over USB as before
-- Search inside subfolders, add up folder sizes and pin favourite folders (right-click a folder button to unpin it, or to hide a built-in one)
-- Device details: Android and security update, processor, memory, screen, battery, storage and more, with a button to copy them
-- One-click buttons for the usual folders on both sides (on the device: those of the storage you are in), plus your pinned ones
-- Plain descriptions of Android's standard folders, and Up leads from a storage to the list of drives (with only one storage it stops there) instead of wandering into system folders
-- Light, dark or system theme, and a choice of accent colours
-- Connect over Wi-Fi, pair by scanning a QR code or typing a code (Android 11 or later for pairing), and go back to devices used before with one click
-- Choose a language in Settings; [add a translation](TRANSLATING.md) with a single file
+### Files
+
+- The PC and the device side by side. Copy with a button or by dragging, also from Explorer.
+- Internal storage, SD cards and USB drives, each with its free space.
+- Copies queue in the background with speed and time left. Cancel one, drop queued ones, retry what failed.
+- When files exist: replace all, only the changed ones, or skip. "Only changed" takes a newer date, or another size with the same date. A newer file at the destination stays.
+- With USB and Wi-Fi both connected, several big files are split between them, about 1.5 times as fast.
+- Rename, delete and create folders on both sides. PC deletes go to the Recycle Bin where the drive has one.
+- Search subfolders, add up folder sizes, pin folders. Right-click a folder button to unpin or hide it.
+- One-click buttons and short descriptions for Android's standard folders.
+- Picture previews in both panes. Right-click to turn them off.
+- Network folders: USB drives, mapped drives and `\\server\share` (More, then Open network folder).
+
+### Apps
+
+- Install APKs: drop them on Home, the Apps page or the left menu, pick them with a button, or right-click them in the PC pane.
+- Installed apps with icons, names and versions: open, uninstall or save the APK. A small helper reads them on the device and is removed afterwards (`src/helper/AppNames.java`).
+- My apps: add a public GitHub repository and install the APK from its newest release, matched to the device's processor.
+
+### Optimize
+
+- Turns off preinstalled apps on Xiaomi, Samsung, Oppo, Realme, OnePlus, Motorola, vivo, Huawei, Honor, Tecno, Infinix, itel, Sony, Asus, Google Pixel, LG, Nokia, TCL, Alcatel, Lenovo, ZTE, nubia and Android TV, from a hand-picked list. You can restore them.
+- Blocks ads with AdGuard's Private DNS (Android 9 or later).
+- Sets the animation speed and clears app caches.
+
+### Screen and remote
+
+- Screenshots (PNG or JPEG) and recordings, with resolution and quality choices.
+- With scrcpy installed, recordings have sound (Android 11 or later), a frame rate choice and can last an hour instead of 3 minutes.
+- Live view and control through [scrcpy](https://github.com/Genymobile/scrcpy), which the app offers to install.
+- TV remote: arrows, OK, Back, Home, volume, media keys and power, also from the PC keyboard. It keeps the device awake unless you switch that off. A small helper (`src/helper/KeyServer.java`) makes the keys quick.
+
+### Device and app
+
+- Home: screenshot, live screen, camera photos, install an app, or drop files to send them to Download.
+- Device details, with a button to copy them.
+- Live device log, filtered by severity, text or crashes, and saved on request.
+- Connect over Wi-Fi, pair by QR code or pairing code (Android 11 or later), and reconnect with one click.
+- Remembers the window, folders and Wi-Fi devices. A dropped Wi-Fi device reconnects, even on a new port.
+- Light, dark or system theme, accent colours, and languages ([add your own](TRANSLATING.md)).
+- Updates itself from GitHub when you close it, which you can turn off. A build of your own only tells you there is a newer version.
 
 ## Devices
 
@@ -51,7 +63,17 @@ Each file is copied under a temporary name (`.quackadb-….part`) and renamed wh
 
 ## What it stores
 
-No telemetry, no account. Unless you turn it off in Settings, the app asks GitHub at start whether there is a newer version, and downloads it from this project's releases, unless you turn that off too. The download is checked against the SHA-256 published next to it, which catches a damaged file, not a tampered release: the app is not code signed. The Get apps view on the Apps page asks GitHub about the repositories listed there, without signing in, each time it is opened (at most every five minutes for each), and downloads an APK when you press Install. The app itself talks to adb, which talks to your devices, and starts scrcpy when you ask for the live screen or, if it is installed, a recording. Two things go further. To connect after pairing by QR code, and to bring back a device you connected to over the network before, it pings that device's own local address and may look for its open port there (30000 to 60999); it does the second at start, for two minutes after a device drops, and when you come back to the window. And if you agree to install adb or scrcpy it runs winget, which downloads it. In `%LOCALAPPDATA%\QuackDroid` it keeps:
+No telemetry and no account.
+
+What goes over the network:
+
+- **Updates:** at start, the app asks GitHub for a newer version and downloads it. You can turn off either. The download is checked against the published SHA-256, which catches a damaged file but not a tampered release: the app is not code signed.
+- **Get apps:** asks GitHub about your listed repositories, without signing in, at most every five minutes each. It downloads an APK when you press Install.
+- **Block ads:** sets the device, not the PC, to use AdGuard's DNS (dns.adguard-dns.com). AdGuard then sees the names the device looks up, until you turn it off.
+- **Reconnecting:** after QR pairing, and for devices used over the network before, the app pings the device's local address and may look for its open port (30000 to 60999). For known devices it does this at start, for two minutes after a drop, and when you return to the window.
+- **Tools:** adb talks to your devices. scrcpy starts for the live screen and, if installed, for recording. winget downloads either one if you agree.
+
+In `%LOCALAPPDATA%\QuackDroid` it keeps:
 
 - `settings.json`: window, theme, language, update choices, last folders, pinned folders, the repositories under My apps, capture choices, the folder for captures, where the last one was saved, and the addresses of the last five network devices
 - `errors.log`: unexpected errors only, which can include file and device names. It is never sent anywhere; read it before you share it

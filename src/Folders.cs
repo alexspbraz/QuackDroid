@@ -7,7 +7,7 @@ static class Folders
     {
         ["DCIM"] = L.T("Camera photos and videos"), ["Download"] = L.T("Downloads"), ["Pictures"] = L.T("Pictures and screenshots"), ["Movies"] = L.T("Videos"),
         ["Alarms"] = L.T("Alarm sounds"), ["Notifications"] = L.T("Notification sounds"), ["Recordings"] = L.T("Sound recordings"),
-        ["Android"] = L.T("App data, best left alone"),
+        ["Android"] = L.T("App data"),
     };
 
     /// <summary>The ones worth a shortcut, at the top of a storage.</summary>

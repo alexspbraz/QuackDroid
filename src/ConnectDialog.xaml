@@ -42,7 +42,7 @@
 
       <StackPanel x:Name="CodePage" Visibility="Collapsed">
         <TextBlock x:Name="CodeHelp" TextWrapping="Wrap" LineHeight="21" Foreground="{DynamicResource Soft}" Margin="0,0,0,16"
-                   Text="{local:T 'Tap “Pair device with pairing code” and enter what it shows. Its port is not the one used to connect.'}" />
+                   Text="{local:T 'Tap “Pair device with pairing code” and enter what it shows. This port is different from the connect port.'}" />
         <Grid>
           <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" MinWidth="120" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
           <StackPanel>
@@ -60,7 +60,7 @@
       <DockPanel x:Name="KnownPage" Visibility="Collapsed">
         <StackPanel DockPanel.Dock="Bottom">
           <Label Content="{local:T '_IP address and port'}" Target="{Binding ElementName=Address}" Padding="0,8,0,4" />
-          <TextBlock Text="{local:T 'A TV: only its IP address. A phone: address and port from the Wireless debugging screen.'}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Soft}" Margin="0,0,0,8" />
+          <TextBlock Text="{local:T 'TV: IP address. Phone: IP and port from Wireless debugging.'}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Soft}" Margin="0,0,0,8" />
           <DockPanel>
             <Button x:Name="ConnectButton" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{local:T 'Connect'}" MinWidth="96" Margin="8,0,0,0" Click="ConnectClicked" />
             <TextBox x:Name="Address" />

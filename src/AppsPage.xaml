@@ -126,7 +126,7 @@
           <TextBlock x:Name="MineStatus" DockPanel.Dock="Bottom" Style="{StaticResource Live}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
           <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,8,0,0">
             <StackPanel>
-              <TextBlock x:Name="NoMine" Text="{local:T 'Add your public GitHub repositories. The APK of their newest release is installed from here.'}" TextWrapping="Wrap" Foreground="{DynamicResource Soft}" />
+              <TextBlock x:Name="NoMine" Text="{local:T 'Add a public GitHub repository to install its latest APK.'}" TextWrapping="Wrap" Foreground="{DynamicResource Soft}" />
               <ItemsControl x:Name="MyList" Focusable="False">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>

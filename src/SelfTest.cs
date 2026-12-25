@@ -14,6 +14,10 @@ static class SelfTest
             Checks(); Maths(); lines.Add("logic ok");
             Languages(log); lines.Add("languages ok");
             await Interrupts(); lines.Add("stop signal ok");
+#if DEBUG
+            await Removal(); lines.Add("app removal and restore ok");
+            await Blocking(); lines.Add("ad blocking ok");
+#endif
             await Transfers(); lines.Add("transfer engine ok (between two PC folders)");
             var i = Array.IndexOf(args, "--device");
             if (i >= 0) await RoundTrip(args[i + 1], lines.Add);
@@ -76,6 +80,103 @@ static class SelfTest
         }
     }
 
+#if DEBUG
+    /// <summary>Against a pretend device: what is sent when it refuses, and when it is gone.</summary>
+    static async Task Removal()
+    {
+        var was = Adb.Fake;
+        var sent = new List<string>();
+        var (answer, system) = ("", "package:a.app\n");
+        Adb.Fake = (args, _) =>
+        {
+            var command = args[^1];
+            sent.Add(command);
+            return Task.FromResult((0, command.EndsWith(" -s") ? system : command.Contains("disable-user") || command.Contains("pm enable") ? answer
+                : command.Contains("uninstall") ? "Success" : "Package a.app installed for user: 0", ""));
+        };
+        try
+        {
+            async Task<bool> Removed(int sdk, string said, string preinstalled = "package:a.app\n")
+            {
+                (answer, system) = (said, preinstalled);
+                sent.Clear();
+                try { await Optimize.Remove("x", new("a.app", "A"), sdk); } catch (IOException) { }
+                return sent.Any(c => c.Contains("uninstall -k"));
+            }
+            const string no = "java.lang.SecurityException: Cannot disable system packages";
+            Is(await Removed(30, no), "a refused preinstalled app is removed for the user");
+            Is(!await Removed(29, no), "never where its data would be lost");
+            Is(!await Removed(30, "error: device not found"), "a lost device removes nothing");
+            Is(!await Removed(30, no, ""), "an app the user installed is never removed");
+            (answer, system) = (no, "package:a.app\n");
+            sent.Clear();
+            try { await Optimize.Remove("x", new("a.app", "A", OwnData: true), 30); } catch (Optimize.NotAllowed) { }
+            Is(!sent.Any(c => c.Contains("uninstall")), "an app with the user's own data is never removed");
+            List<Bloat> two = [new("a.app", "A"), new("b.app", "B")];
+            var steps = 0;
+            List<Bloat> refused = [];
+            await Optimize.RemoveAll("x", two, 29, refused, (_, _) => steps++, default);
+            Is(refused.Count == 2 && steps == 2, "one refusal does not end the list");
+            (answer, steps) = ("error: device offline", 0);
+            var stopped = false;
+            try { await Optimize.RemoveAll("x", two, 29, [], (_, _) => steps++, default); } catch (IOException) { stopped = true; }
+            Is(stopped && steps == 1, "a lost device ends the list");
+            using (var stop = new CancellationTokenSource())
+            {
+                List<Bloat> three = [new("a.app", "A"), new("b.app", "B"), new("c.app", "C")];
+                refused.Clear();
+                sent.Clear();
+                var cancelled = false;
+                try
+                {
+                    await Optimize.RemoveAll("x", three, 29, refused, (app, i) =>
+                    {
+                        answer = i == 0 ? no : "Package b.app new state: disabled-user";
+                        // Pressed while the second is being removed: that one is finished.
+                        if (i == 1) stop.Cancel();
+                    }, stop.Token);
+                }
+                catch (OperationCanceledException) { cancelled = true; }
+                Is(cancelled && refused is [{ Package: "a.app" }] && sent.Any(c => c.EndsWith("b.app")) && !sent.Any(c => c.EndsWith("c.app")), "Cancel between apps keeps what was refused");
+            }
+            answer = no;
+            await Optimize.Restore("x", "a.app", false);
+            var threw = false;
+            try { await Optimize.Restore("x", "a.app", true); } catch (IOException) { threw = true; }
+            Is(threw, "an app that stays off is reported");
+        }
+        finally { Adb.Fake = was; }
+    }
+
+    /// <summary>Ad blocking that the network does not let through is taken back.</summary>
+    static async Task Blocking()
+    {
+        var was = Adb.Fake;
+        var sent = new List<string>();
+        var resolves = true;
+        Adb.Fake = (args, _) =>
+        {
+            sent.Add(args[^1]);
+            return Task.FromResult((0, args[^1].StartsWith("sleep") ? resolves ? "resolved" : "" : "done", ""));
+        };
+        try
+        {
+            var before = new Phone(null, 30, "1", [], [], [], "hostname", "my.dns");
+            await Optimize.BlockAds("x", true, before);
+            Is(sent.Count == 3 && sent[0].IndexOf("setsid") < sent[0].IndexOf("private_dns_mode hostname") && sent[2].StartsWith("rm -f"), "ad blocking on, with its own way back set first");
+            sent.Clear();
+            resolves = false;
+            var threw = false;
+            try { await Optimize.BlockAds("x", true, before); } catch (IOException) { threw = true; }
+            Is(threw && sent[^1].Contains("private_dns_specifier my.dns") && sent[^1].Contains("private_dns_mode hostname") && sent[^1].Contains("rm -f"), "no names: what was there comes back");
+            sent.Clear();
+            await Optimize.BlockAds("x", false, before);
+            Is(sent is [var off] && off.Contains("delete global private_dns_mode") && off.Contains("delete global private_dns_specifier"), "ad blocking off");
+        }
+        finally { Adb.Fake = was; }
+    }
+#endif
+
     static void Is(bool ok, string what) { if (!ok) throw new Exception(what); }
 
     static void Checks()
@@ -119,6 +220,31 @@ static class SelfTest
         }
         Is(Once(null, byAddress, byName) == "name||False" && Once(byAddress.Serial, byAddress, byName) == "address|address|False" && Once(byName.Serial, other, byAddress, byName) == "other name|name|True", "one phone is listed once, as the one in use");
         Is(Once(byAddress.Serial, other, byAddress with { State = "offline" }, byName) == "other name|name|True" && Once(byName.Serial, byAddress, byName with { State = "offline" }) == "address|address|False", "the entry that works is kept");
+        foreach (var brand in new[] { "Xiaomi", "Samsung", "Oppo / Realme / OnePlus", "Motorola", "vivo / iQOO", "Huawei / Honor", "Tecno / Infinix / itel", "Sony", "Asus", "Google Pixel", "LG", "Nokia", "TCL / Alcatel", "Lenovo", "ZTE / nubia", "Android TV", null })
+        {
+            var list = Optimize.ListFor(brand);
+            Is(list.All(b => Apps.ValidPackage(b.Package)) && list.DistinctBy(b => b.Package).Count() == list.Count, "debloat list " + brand);
+            Is(!list.Any(b => System.Text.RegularExpressions.Regex.IsMatch(b.Package, "launcher|inputmethod|keyboard|dialer|messaging|telephony|systemui|securitycenter|contacts|permissioncontroller|pushagent|safecenter|findphone|hwid|finddevice|findmy|webview|account|camera|\\.gallery|knox|cloudservice|(^com\\.google\\.android\\.gms)")), "debloat list leaves what the phone needs " + brand);
+        }
+        Is(Optimize.BrandOf("Xiaomi", "POCO") == "Xiaomi" && Optimize.BrandOf("OnePlus", "OnePlus") == "Oppo / Realme / OnePlus" && Optimize.BrandOf("motorola", "motorola") == "Motorola" && Optimize.BrandOf("Google", "google") == "Google Pixel" && Optimize.BrandOf("unknown", "generic") == null, "debloat brands");
+        Is(Optimize.BrandOf("vivo", "iQOO") == "vivo / iQOO" && Optimize.BrandOf("HUAWEI", "HONOR") == "Huawei / Honor" && Optimize.BrandOf("TECNO MOBILE LIMITED", "TECNO") == "Tecno / Infinix / itel"
+            && Optimize.BrandOf("itel", "Itel") == "Tecno / Infinix / itel" && Optimize.BrandOf("Sony", "Sony") == "Sony" && Optimize.BrandOf("asus", "asus") == "Asus", "more debloat brands");
+        Is(Optimize.BrandOf("LGE", "lge") == "LG" && Optimize.BrandOf("HMD Global", "Nokia") == "Nokia" && Optimize.BrandOf("TCL", "Alcatel") == "TCL / Alcatel" && Optimize.BrandOf("LENOVO", "Lenovo") == "Lenovo"
+            && Optimize.BrandOf("nubia", "nubia") == "ZTE / nubia" && Optimize.BrandOf("motorola", "lenovo") == "Motorola", "still more debloat brands");
+        var seen = Optimize.Parse("Redmi\r\nXiaomi\r\n28\r\nnull\r\n1.0\r\n1\r\nnull\r\nnull\r\ntv=0\r\nhome=a.home/.M\r\n==all\r\npackage:com.miui.videoplayer\r\npackage:com.miui.player\r\npackage:com.miui.notes\r\npackage:a.other\r\n==in\r\npackage:com.miui.videoplayer\r\npackage:com.miui.notes\r\npackage:a.other\r\n==off\r\npackage:com.miui.notes\r\n");
+        Is(seen is { Brand: "Xiaomi", Sdk: 28, Speed: "1" } && seen.Present is [{ Package: "com.miui.videoplayer" }] && seen.Off.Select(b => b.Package).SequenceEqual(["com.miui.player", "com.miui.notes"]), "what is on and what can be restored");
+        var threw = false;
+        try { Optimize.Parse("x\ny\n30\n1\n1\n1\nnull\nnull\ntv=0\nhome=\n==all\n==in\n==off\n"); } catch (IOException) { threw = true; }
+        Is(threw, "an unread app list is not an empty one");
+        string SpeedOf(string three) => Optimize.Parse($"a\nb\n30\n{three}\nnull\nnull\ntv=0\nhome=\n==all\n==in\npackage:a.b\n==off\n").Speed;
+        Is(SpeedOf("0\n0.0\n0") == "0" && SpeedOf(".5\n0.5\n0.5") == "0.5" && SpeedOf("2.0\n2\n2") == "2" && SpeedOf("1\n0.5\n1") == "", "animation speed as it is");
+        Phone Set(string tv, string home) => Optimize.Parse($"Xiaomi\nXiaomi\n30\n1\n1\n1\nhostname\nmy.dns\ntv={tv}\nhome={home}\n==all\n==in\npackage:com.mitv.tvhome.atv\npackage:com.netflix.ninja\npackage:com.miui.player\n==off\n");
+        Is(Set("1", "x/.M") is { Brand: "Android TV", Provider: "my.dns", Present.Count: 2 }, "a TV gets the TV list, whoever made it");
+        Is(Set("1", "").Present is [{ Package: "com.netflix.ninja" }] && Set("1", "android/.Resolver").Present.Count == 1, "no clear home screen: the other one is left alone");
+        Is(Set("1", "com.mitv.tvhome.atv/.Home").Present is [{ Package: "com.netflix.ninja" }], "the home screen in use is never offered");
+        Is(Set("0", "x/.M") is { Brand: "Xiaomi", Present: [{ Package: "com.miui.player" }] }, "a phone gets no TV apps");
+        Is(Optimize.Refusal("java.lang.SecurityException: Cannot disable system packages") && !Optimize.Refusal("error: device not found"), "only a refusal leads to removal");
+        Is(Optimize.Freed("/dev/a 100 50 1000 5% /data\n/dev/a 100 40 1010 4% /data\n") == 10240 && Optimize.Freed("Error") == null, "freed space");
         Is(Apps.Named([new("a.one")], "a.one\tOne\t2.5\r\n") is [{ Name: "One", Version: "2.5", Under: "a.one" }], "app versions");
         Is(Adb.Compression(@"C:\roms\Game.NSP") is ["-Z"] && Adb.Compression("/sdcard/clip.mp4") is ["-Z"] && Adb.Compression("notes.txt") is [], "compression off only for packed files");
         var packages = Directory.CreateTempSubdirectory("quackadb").FullName;

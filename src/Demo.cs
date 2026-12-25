@@ -56,6 +56,12 @@ static class Demo
             return (0, "List\n" + State switch { "nodevice" => "", "unauthorized" => "demo unauthorized\n", _ => "demo device model:Pixel_8\ndemo2 device model:Galaxy_Tab_S9\n" }, "");
         var cmd = a[^1];
         if (cmd.StartsWith("getprop ro.product.manufacturer")) return (0, "Google\nPixel 8\n14\n34\n  level: 82\n  temperature: 287\n", "");
+        if (cmd.StartsWith("getprop ro.product.brand"))
+        {
+            static string Packages(params string[] names) => string.Concat(names.Select(n => "package:" + n + "\n"));
+            string[] on = ["com.samsung.android.app.tips", "com.dti.samsung", "com.samsung.android.rubin.app", "com.samsung.android.arzone", "com.facebook.katana", "com.samsung.android.bixby.agent", "com.netflix.mediaclient"];
+            return (0, "samsung\nsamsung\n34\n1.0\n1.0\n1.0\nnull\nnull\ntv=0\nhome=a.home/.Main\n==all\n" + Packages([.. on, "com.samsung.android.game.gamehome"]) + "==in\n" + Packages(on) + "==off\n", "");
+        }
         if (cmd.StartsWith("sm ")) return (0, "public:179,1 mounted 1234-ABCD\n", "");
         if (cmd.StartsWith("df ")) return (0, cmd.Contains(Card) ? "x 249737216 171966464 77770752 69% /" : "x 118013952 44040192 73973760 38% /", "");
         if (cmd.StartsWith("for d in "))

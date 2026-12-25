@@ -1,0 +1,105 @@
+<UserControl x:Class="QuackDroid.OptimizePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:QuackDroid">
+  <UserControl.Resources>
+    <DataTemplate x:Key="Present">
+      <CheckBox IsChecked="{Binding Chosen}" Margin="0,3" Click="Ticked" ToolTip="{Binding Package}" AutomationProperties.Name="{Binding Spoken}">
+        <StackPanel Margin="4,0,0,0">
+          <TextBlock Text="{Binding Name}" FontSize="14" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Under}" FontSize="11" TextWrapping="Wrap">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource Soft}" />
+                <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+        </StackPanel>
+      </CheckBox>
+    </DataTemplate>
+  </UserControl.Resources>
+  <Grid Margin="24,16">
+    <!-- One column of a readable width: a button stays near what it belongs to. -->
+    <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="760" /></Grid.ColumnDefinitions>
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+        <Button x:Name="RefreshButton" DockPanel.Dock="Right" VerticalAlignment="Top" Style="{StaticResource Tool}" Tag="&#xE72C;" Command="{Binding Refresh}" ToolTip="{local:T 'Read the list again'}" AutomationProperties.Name="{local:T 'Read the list again'}" />
+        <StackPanel>
+          <TextBlock Text="{local:T 'Optimize'}" Style="{StaticResource Title}" />
+          <TextBlock x:Name="About" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+      <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+        <Button DockPanel.Dock="Right" x:Name="RemoveButton" Style="{StaticResource Primary}" Height="34" VerticalAlignment="Center" Command="{Binding Remove}" />
+        <TextBlock x:Name="Status" Style="{StaticResource Live}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+      </DockPanel>
+      <Grid>
+        <StackPanel x:Name="Failed" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center">
+          <TextBlock x:Name="Why" Style="{StaticResource Live}" TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource Soft}" />
+          <Button Style="{StaticResource Outlined}" HorizontalAlignment="Center" Margin="0,10,0,0" Content="{local:T 'Try again'}" Command="{Binding Refresh}" />
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+          <StackPanel x:Name="Body" Visibility="Collapsed" Margin="0,0,14,0">
+            <Border BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="10" Background="{DynamicResource Raised}" Padding="16,12" Margin="0,0,0,16">
+              <StackPanel>
+                <DockPanel>
+                  <Border DockPanel.Dock="Right" Style="{StaticResource Segments}" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <StackPanel Orientation="Horizontal">
+                      <RadioButton x:Name="SpeedOff" GroupName="Speed" Tag="0" Style="{StaticResource Segment}" Content="{local:T 'Off'}" Click="SpeedClicked" AutomationProperties.Name="{local:T 'Animations off'}" />
+                      <RadioButton x:Name="SpeedFast" GroupName="Speed" Tag="0.5" Style="{StaticResource Segment}" Content="0.5×" Click="SpeedClicked" AutomationProperties.Name="{local:T 'Faster animations'}" />
+                      <RadioButton x:Name="SpeedNormal" GroupName="Speed" Tag="1" Style="{StaticResource Segment}" Content="1×" Click="SpeedClicked" AutomationProperties.Name="{local:T 'Normal animations'}" />
+                    </StackPanel>
+                  </Border>
+                  <StackPanel>
+                    <TextBlock Text="{local:T 'Animation speed'}" FontSize="14" TextWrapping="Wrap" />
+                    <TextBlock x:Name="SpeedText" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </DockPanel>
+                <DockPanel x:Name="DnsRow" Margin="0,12,0,0">
+                  <CheckBox x:Name="Ads" DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="12,0,0,0" Click="AdsClicked" AutomationProperties.Name="{local:T 'Block ads'}" />
+                  <StackPanel>
+                    <TextBlock Text="{local:T 'Block ads'}" FontSize="14" TextWrapping="Wrap" />
+                    <TextBlock x:Name="DnsText" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </DockPanel>
+                <DockPanel Margin="0,12,0,0">
+                  <Button DockPanel.Dock="Right" Style="{StaticResource Outlined}" VerticalAlignment="Center" Margin="12,0,0,0" Content="{local:T 'Clear'}" Command="{Binding Clear}" AutomationProperties.Name="{local:T 'Clear app caches'}" />
+                  <StackPanel>
+                    <TextBlock Text="{local:T 'Clear app caches'}" FontSize="14" TextWrapping="Wrap" />
+                    <TextBlock Text="{local:T 'Apps rebuild them as needed.'}" FontSize="12" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </DockPanel>
+              </StackPanel>
+            </Border>
+            <StackPanel x:Name="SafePart">
+              <DockPanel>
+                <Button x:Name="AllButton" DockPanel.Dock="Right" Style="{StaticResource Outlined}" Click="SelectAllClicked" />
+                <TextBlock Text="{local:T 'Safe to remove'}" Style="{StaticResource Heading}" FontSize="16" VerticalAlignment="Center" />
+              </DockPanel>
+              <local:ButtonRow x:Name="Safe" ItemTemplate="{StaticResource Present}" Focusable="False" />
+            </StackPanel>
+            <StackPanel x:Name="FeaturePart" Margin="0,12,0,0">
+              <TextBlock Text="{local:T 'You lose a feature'}" Style="{StaticResource Heading}" FontSize="16" />
+              <local:ButtonRow x:Name="Feature" ItemTemplate="{StaticResource Present}" Focusable="False" />
+            </StackPanel>
+            <TextBlock x:Name="Nothing" Text="{local:T 'Nothing left to remove.'}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+            <StackPanel x:Name="OffPart" Margin="0,16,0,0">
+              <TextBlock Text="{local:T 'Turned off'}" Style="{StaticResource Heading}" FontSize="16" />
+              <local:ButtonRow x:Name="Off" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,3">
+                      <Button DockPanel.Dock="Right" Style="{StaticResource Outlined}" Content="{local:T 'Restore'}" Click="RestoreClicked" AutomationProperties.Name="{Binding RestoreName}" />
+                      <TextBlock Text="{Binding Name}" ToolTip="{Binding Package}" FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </local:ButtonRow>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </DockPanel>
+  </Grid>
+</UserControl>

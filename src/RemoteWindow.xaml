@@ -38,6 +38,10 @@
         <Button Style="{StaticResource Outlined}" Height="44" Margin="4" Padding="0" Tag="&#xEB9D;" CommandParameter="90" Click="Clicked" ToolTip="{local:T 'Fast forward'}" AutomationProperties.Name="{local:T 'Fast forward'}" />
       </UniformGrid>
     </StackPanel>
+    <DockPanel Margin="4,12,4,0">
+      <CheckBox x:Name="KeepAwake" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="True" AutomationProperties.Name="{local:T 'Keep the device awake'}" />
+      <TextBlock Text="{local:T 'Keep the device awake'}" Margin="0,0,8,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+    </DockPanel>
     <TextBlock x:Name="Status" Style="{StaticResource Live}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" MinHeight="20" Margin="0,8,0,0" />
   </StackPanel>
 </Window>

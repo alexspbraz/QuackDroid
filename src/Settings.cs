@@ -29,6 +29,8 @@ class Settings
     public string CaptureFolder { get; set; }
     public bool CheckUpdates { get; set; } = true;
     public bool AutoUpdate { get; set; } = true;
+    /// <summary>The remote control keeps the device from going to sleep while it is open.</summary>
+    public bool KeepAwake { get; set; } = true;
     /// <summary>GitHub repositories ("owner/name") under My apps. The maker's public Android apps are there to start with.</summary>
     public List<string> MyApps { get; set; } = ["alexspbraz/quacktv"];
     /// <summary>0 everywhere below leaves the device's or scrcpy's own choice.</summary>

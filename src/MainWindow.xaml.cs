@@ -182,6 +182,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         Pc.Shortcuts = () => BuiltIn(false).Where(x => !IsHidden(false, x.Path)).Select(x => (x.Label, x.Path)).Concat(Pinned(false));
         Phone.Shortcuts = () => BuiltIn(true).Where(x => !IsHidden(true, x.Path)).Concat(Pinned(true).Where(x => Folders.Present(x.Item2, places)));
         LogList.PcFolder = () => CaptureFolder;
+        Optimizer.Serial = () => Serial;
+        Optimizer.Idle = Idle;
+        Optimizer.MayChange = NotWhileCopying;
+        Optimizer.Run = work => Act(() => work(Token), Phone);
+        Optimizer.Working = name => ShowWork(true, name);
+        Optimizer.Step = (name, figures, part) => ShowWork(true, name, figures, part);
         AppList.Serial = () => Serial;
         AppList.Idle = Idle;
         AppList.Changed = () => reopen = true;
@@ -470,7 +476,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     RadioButton Nav(string page) => page switch
     {
-        "Files" => NavFiles, "Logs" => NavLogs, "Apps" => NavApps, "Screen" => NavScreen, "Device" => NavDevice, "Settings" => NavSettings, _ => NavHome,
+        "Files" => NavFiles, "Logs" => NavLogs, "Apps" => NavApps, "Optimize" => NavOptimize, "Screen" => NavScreen, "Device" => NavDevice, "Settings" => NavSettings, _ => NavHome,
     };
 
     async void NavChecked(object sender, RoutedEventArgs e)
@@ -493,6 +499,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         Notice.Visibility = If(!ready && page != NavSettings);
         Browser.Visibility = If(ready && page == NavFiles);
         AppList.Visibility = If(ready && page == NavApps);
+        Optimizer.Visibility = If(ready && page == NavOptimize);
         ScreenPage.Visibility = If(ready && page == NavScreen);
         LogList.Visibility = If(ready && page == NavLogs);
         // The log is read only while it is looked at.
@@ -520,6 +527,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             if (busy) reopen = true;
             else await Guard(() => AppList.Load(serial, Token));
+        }
+        else if (page == NavOptimize)
+        {
+            if (busy) reopen = true;
+            else await Guard(() => Optimizer.Load(serial, Token));
         }
         else if (page == NavScreen) ShowScreenPage();
         else if (page == NavHome)
@@ -668,7 +680,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             if (Adb.Fake == null || Demo.State == "noadb")
 #endif
             {
-                var about = L.T("This app talks to Android through adb, a small free tool from Google.");
+                var about = L.T("QuackDroid needs adb, a free tool from Google.");
                 // Once: if winget did not manage it, the steps by hand are what is left.
                 if (File.Exists(Mirror.Winget) && !adbInstallTried)
                 {
@@ -727,6 +739,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         WifiButton.Visibility = device == null ? Visibility.Collapsed : Visibility.Visible;
         ShowFooter();
         AppList.Forget();
+        Optimizer.Forget();
         Phone.Heading("\uE8EA", device?.Model ?? L.T("Android device"), "", true);
         HomeName.Text = DeviceName.Text = device?.Model;
         HomeFacts.Text = "";
@@ -740,7 +753,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (Serial != null) return;
         if (device == null)
         {
-            ShowNotice(L.T("Connect an Android device"), L.T("Looking for devices. It appears here by itself."), [], null, null);
+            ShowNotice(L.T("Connect an Android device"), L.T("Looking for devices…"), [], null, null);
             NoticeCards.Visibility = Visibility.Visible;
         }
         else if (device.State == "unauthorized")
@@ -963,7 +976,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 // The button that started it was disabled meanwhile, which takes the keyboard away. Later: it is not enabled again yet.
                 else _ = Dispatcher.InvokeAsync(() =>
                 {
-                    if (Keyboard.FocusedElement is null or Window && had is not (null or Window) && !had.Focus()) AppList.FocusList();
+                    if (Keyboard.FocusedElement is null or Window && had is not (null or Window) && !had.Focus())
+                    {
+                        if (Optimizer.IsVisible) Optimizer.FocusFirst();
+                        else AppList.FocusList();
+                    }
                 }, DispatcherPriority.ContextIdle);
         }
         if (!reopen) return;
@@ -1494,7 +1511,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var dir = Phone.Dir;
         if (Serial == null || chosen.Count == 0) return;
         if (Adb.Protected(dir)) throw new IOException(L.T("Items in this folder cannot be deleted here."));
-        if (!Dialog.Confirm(this, L.N(chosen.Count, "Delete 1 item from the device?", "Delete {0} items from the device?"), L.T("This is permanent. Android has no recycle bin here.") + "\n\n" + Names([.. chosen.Select(x => x.Name)]), L.T("Delete"))) return;
+        if (!Dialog.Confirm(this, L.N(chosen.Count, "Delete 1 item from the device?", "Delete {0} items from the device?"), L.T("This can’t be undone.") + "\n\n" + Names([.. chosen.Select(x => x.Name)]), L.T("Delete"))) return;
         NotWhileCopying();
         try
         {

@@ -244,6 +244,8 @@ public partial class MainWindow
         {
             remote = new RemoteWindow { Owner = this };
             remote.Closed += (_, _) => remote = null;
+            remote.KeepAwake.IsChecked = settings.KeepAwake;
+            remote.KeepAwake.Click += (_, _) => { settings.KeepAwake = remote.KeepAwake.IsChecked == true; Store(); };
             remote.Follow(Serial, device?.Model);
             remote.Show();
         }
@@ -253,7 +255,7 @@ public partial class MainWindow
     /// <summary>Offers to install scrcpy. Returns where it is, or null if it is still not there.</summary>
     async Task<string> InstallScrcpy()
     {
-        var about = L.T("The live screen, and recording with sound, use scrcpy, a free program that is not part of QuackDroid.");
+        var about = L.T("Live screen and recording with sound need scrcpy, a free separate program.");
         if (File.Exists(Mirror.Winget))
         {
             if (!Dialog.Confirm(this, L.T("scrcpy is needed"), about + " " + L.T("Install it now with Windows’ own installer (winget)?"), L.T("Install scrcpy"), loses: false)) return null;
@@ -289,7 +291,7 @@ public partial class MainWindow
             await StopRecorder();
             // What is left is copying it to the PC.
             if (stopSent) recordClock.Stop();
-            else if (recording.Remote != null) Status.Text = L.T("Nothing to stop: the recording is only starting, or already being saved.");
+            else if (recording.Remote != null) Status.Text = L.T("The recording is still starting or already saving.");
         }
         catch (Exception ex) { ShowError(ex.Message); }
     }
