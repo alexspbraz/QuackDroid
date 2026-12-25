@@ -59,8 +59,8 @@ static class Demo
         if (cmd.StartsWith("getprop ro.product.brand"))
         {
             static string Packages(params string[] names) => string.Concat(names.Select(n => "package:" + n + "\n"));
-            string[] on = ["com.samsung.android.app.tips", "com.dti.samsung", "com.samsung.android.rubin.app", "com.samsung.android.arzone", "com.facebook.katana", "com.samsung.android.bixby.agent", "com.netflix.mediaclient"];
-            return (0, "samsung\nsamsung\n34\n1.0\n1.0\n1.0\nnull\nnull\ntv=0\nhome=a.home/.Main\n==all\n" + Packages([.. on, "com.samsung.android.game.gamehome"]) + "==in\n" + Packages(on) + "==off\n", "");
+            string[] on = ["com.google.android.apps.tips", "com.facebook.appmanager", "com.facebook.services", "com.facebook.katana", "com.netflix.mediaclient", "com.google.android.apps.magazines", "com.google.android.youtube"];
+            return (0, "google\nGoogle\n34\n1.0\n1.0\n1.0\nnull\nnull\ntv=0\nhome=a.home/.Main\n==all\n" + Packages([.. on, "com.linkedin.android"]) + "==in\n" + Packages(on) + "==off\n", "");
         }
         if (cmd.StartsWith("sm ")) return (0, "public:179,1 mounted 1234-ABCD\n", "");
         if (cmd.StartsWith("df ")) return (0, cmd.Contains(Card) ? "x 249737216 171966464 77770752 69% /" : "x 118013952 44040192 73973760 38% /", "");

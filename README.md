@@ -15,6 +15,8 @@ Files, apps, cleanup, screen and TV remote over USB or Wi-Fi, SD cards and USB d
 
 <img src="https://raw.githubusercontent.com/alexspbraz/QuackDroid/main/docs/home.png" width="405" align="top" alt="Home: storage, shortcuts and a drop area"> <img src="https://raw.githubusercontent.com/alexspbraz/QuackDroid/main/docs/screen.png" width="405" align="top" alt="Screenshot, recording, live screen and remote control">
 
+<img src="https://raw.githubusercontent.com/alexspbraz/QuackDroid/main/docs/optimize.png" width="820" alt="Optimize: preinstalled apps you can remove, ad blocking and animation speed">
+
 </div>
 
 ## What it does
