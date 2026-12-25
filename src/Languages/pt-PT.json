@@ -469,8 +469,6 @@
   "{0} left": "faltam {0}",
   "Copying {0} ({1} of {2})": "A copiar {0} ({1} de {2})",
   "Copying {0}": "A copiar {0}",
-  "1 more waiting": "mais 1 em espera",
-  "{0} more waiting": "mais {0} em espera",
   "Cancel all": "Cancelar tudo",
   "Checking files": "A verificar ficheiros",
   "1 item cannot be copied": "Não é possível copiar 1 item",
@@ -530,5 +528,10 @@
   "not allowed yet": "não autorizado",
   "Width of the two sides": "Largura dos dois lados",
   "No pinned folders yet": "Ainda não há pastas afixadas",
-  "No installed apps on this device yet": "Ainda não há aplicações instaladas neste dispositivo"
+  "No installed apps on this device yet": "Ainda não há aplicações instaladas neste dispositivo",
+  "Queue ({0})": "Fila ({0})",
+  "Cancelling": "A cancelar",
+  "Copying now": "A copiar agora",
+  "1 file": "1 ficheiro",
+  "{0} files": "{0} ficheiros"
 }

@@ -467,8 +467,6 @@
   "{0} left": "",
   "Copying {0} ({1} of {2})": "",
   "Copying {0}": "",
-  "1 more waiting": "",
-  "{0} more waiting": "",
   "Cancel all": "",
   "Checking files": "",
   "1 item cannot be copied": "",
@@ -530,5 +528,10 @@
   "{0}: failed: {1}": "",
   "{1} of 1 file was copied.": "",
   "{1} of {0} files were copied.": "",
-  "An unfinished copy may be left at “{0}”. It can be deleted.": ""
+  "An unfinished copy may be left at “{0}”. It can be deleted.": "",
+  "Queue ({0})": "",
+  "Cancelling": "",
+  "Copying now": "",
+  "1 file": "",
+  "{0} files": ""
 }

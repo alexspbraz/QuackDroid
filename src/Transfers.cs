@@ -181,19 +181,17 @@ class TransferQueue(int pollMs = 1000, long bigAt = 1 << 20, int settleMs = 3000
         }
     }
 
-    public List<Plan> Waiting { get { lock (pending) return [.. pending]; } }
+    /// <summary>The job being copied, if any, then the waiting ones. One look, so a job that is just starting is not listed twice.</summary>
+    public List<(Plan Plan, bool Now)> Jobs
+    {
+        get { lock (pending) return [.. running == null ? [] : new[] { (running, true) }, .. pending.Select(p => (p, false))]; }
+    }
 
-    /// <summary>Drops a waiting job, or stops it when it started while the menu was open.</summary>
+    /// <summary>Drops a waiting job, or stops it when it is the running one.</summary>
     public void Remove(Plan plan)
     {
         lock (pending)
             if (!pending.Remove(plan) && running == plan) cts?.Cancel();
-    }
-
-    /// <summary>Stops the running copy; the waiting ones carry on.</summary>
-    public void CancelCurrent()
-    {
-        lock (pending) cts?.Cancel();
     }
 
     /// <summary>Stops the running copy and drops the waiting ones.</summary>

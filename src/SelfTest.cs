@@ -683,9 +683,9 @@ static class SelfTest
             queue.Add(third);
             await half.Task;
             queue.Remove(third);
-            Is(queue.Waiting.SequenceEqual([second]), "waiting jobs");
+            Is(queue.Jobs.SequenceEqual([(first, true), (second, false)]), "running and waiting jobs");
             hold = 0;
-            queue.CancelCurrent();
+            queue.Remove(first);
             await queue.Idle;
             Is(queue.Finished.TryDequeue(out var gone) && !gone.Problem && queue.Finished.TryDequeue(out var kept) && !kept.Problem
                 && File.Exists(Path.Combine(root, "q2", "a.txt")) && !File.Exists(Path.Combine(root, "q1", "a.txt")) && !File.Exists(Path.Combine(root, "q3", "a.txt")), "cancel one job");

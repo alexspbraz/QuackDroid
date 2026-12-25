@@ -990,18 +990,74 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         else queue.Cancel();
     }
 
-    void CancelCurrentClicked(object sender, RoutedEventArgs e) => queue.CancelCurrent();
+    record Job(Plan Plan, bool Now, string Name, string Detail, string Path, string Remove, bool Can);
+
+    // What the list shows, and whether it is open. Only the user opens it: by itself it would cover the next Copy button.
+    List<(Plan, bool)> listed = [];
+    bool queueOpen;
+    // The running job the user removed: it stays listed until it has cleaned up, and a second click must not reach the next one.
+    Plan stopping;
+
+    void ShowQueue()
+    {
+        var jobs = queue.Busy && !closing ? queue.Jobs : [];
+        if (jobs.Count == 0) queueOpen = false;
+        var waiting = jobs.Count(j => !j.Now);
+        QueueButton.Content = waiting > 0 ? L.T("Queue ({0})", waiting) : L.T("Queue");
+        QueueButton.Visibility = jobs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        // Green while something waits or the list is open: that is what draws the eye to it.
+        QueueButton.Style = (Style)FindResource(waiting > 0 || queueOpen ? "Primary" : "Outlined");
+        QueuePanel.Visibility = queueOpen ? Visibility.Visible : Visibility.Collapsed;
+        // Rebuilt only on a change: this runs twice a second and would take the keyboard's place away.
+        if (jobs.SequenceEqual(listed)) return;
+        listed = jobs;
+        QueueList.ItemsSource = jobs.Select(j => Describe(j.Plan, j.Now)).ToList();
+    }
+
+    Job Describe(Plan plan, bool now)
+    {
+        // By the job's own route: it may be for another device than the one selected now.
+        var windows = plan.Route.ToWindows;
+        var place = windows ? L.T("This PC") : Devices.Items.Cast<Device>().FirstOrDefault(d => d.Serial == (plan.Route.To as AdbSide)?.Serial)?.Model;
+        var folder = plan.Target.TrimEnd('/', '\\').Split('/', '\\')[^1];
+        var to = place == null ? plan.Target : folder.Length == 0 ? place : place + ", " + folder;
+        var going = now && plan == stopping;
+        var what = going ? L.T("Cancelling") : now ? L.T("Copying now") : L.N(plan.Files.Count, "1 file", "{0} files");
+        return new(plan, now, plan.Label, what + " → " + to, plan.Target,
+            now ? L.T("Cancel this one") : L.N(plan.Files.Count, "Remove “{1}” (1 file)", "Remove “{1}” ({0} files)", plan.Label), !going);
+    }
 
     void QueueClicked(object sender, RoutedEventArgs e)
     {
-        var menu = new ContextMenu { PlacementTarget = (UIElement)sender };
-        foreach (var plan in queue.Waiting)
-        {
-            var item = new MenuItem { Header = new TextBlock { Text = L.N(plan.Files.Count, "Remove “{1}” (1 file)", "Remove “{1}” ({0} files)", plan.Label) } };
-            item.Click += (_, _) => { queue.Remove(plan); ShowCopy(); };
-            menu.Items.Add(item);
-        }
-        menu.IsOpen = menu.Items.Count > 0;
+        queueOpen = !queueOpen;
+        ShowQueue();
+    }
+
+    void QueueHideClicked(object sender, RoutedEventArgs e)
+    {
+        QueueClicked(sender, e);
+        QueueButton.Focus();
+    }
+
+    void QueueKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        QueueHideClicked(sender, e);
+        e.Handled = true;
+    }
+
+    void QueueRemoveClicked(object sender, RoutedEventArgs e)
+    {
+        var job = (Job)((FrameworkElement)sender).DataContext;
+        var at = QueueList.Items.IndexOf(job);
+        queue.Remove(job.Plan);
+        if (job.Now) (stopping, listed, at) = (job.Plan, [], at + 1);
+        ShowCopy();
+        // On to the next row, for the keyboard. The running one stays listed until it has stopped.
+        if (QueueList.Items.Count == 0 || !queueOpen) return;
+        QueueList.UpdateLayout();
+        var next = (FrameworkElement)QueueList.ItemContainerGenerator.ContainerFromIndex(Math.Min(at, QueueList.Items.Count - 1));
+        next?.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
     }
 
     void RetryClicked(object sender, RoutedEventArgs e)
@@ -1091,8 +1147,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         TransferFigures.Text = figures;
         Progress.Value = part;
         CancelButton.Content = cancel ?? L.T("Cancel");
-        var queued = !working && name != null && queue.Waiting.Count > 0;
-        CurrentButton.Visibility = QueueButton.Visibility = queued ? Visibility.Visible : Visibility.Collapsed;
+        ShowQueue();
         CancelButton.IsEnabled = !closing;
         Taskbar.ProgressState = name == null ? TaskbarItemProgressState.None : part > 0 ? TaskbarItemProgressState.Normal : TaskbarItemProgressState.Indeterminate;
         Taskbar.ProgressValue = part;
@@ -1123,23 +1178,26 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     internal static string Names(IReadOnlyCollection<string> n) => string.Join("\n", n.Take(8)) + (n.Count > 8 ? "\n" + L.N(n.Count - 8, "and 1 more", "and {0} more") : "");
 
+    // By the jobs there are now: the last progress report can be behind, and Cancel drops them all.
+    string CancelAll() => queue.Jobs.Count > 1 ? L.T("Cancel all") : null;
+
     /// <summary>Progress of the copy queue, unless the strip is needed for something else.</summary>
     void ShowCopy()
     {
+        ShowQueue();
         if (working || closing) return;
         var on = queue.Busy;
         if (on != copying) CommandManager.InvalidateRequerySuggested();
         copying = on;
         if (!on) ShowStrip(null);
-        else if (queue.Current is not { } p) ShowStrip(L.T("Preparing to copy"));
+        else if (queue.Current is not { } p) ShowStrip(L.T("Preparing to copy"), cancel: CancelAll());
         else
         {
             var figures = L.T("{0} of {1}", Format.Size(p.Done), Format.Size(p.Total));
             if (p.Speed >= 1) figures += $", {Format.Size((long)p.Speed)}/s";
             if (p.Eta is { } eta) figures += ", " + L.T("{0} left", Format.Time(eta));
             var name = p.Count > 1 ? L.T("Copying {0} ({1} of {2})", p.File, p.Index, p.Count) : L.T("Copying {0}", p.File);
-            if (p.Waiting > 0) name += ", " + L.N(p.Waiting, "1 more waiting", "{0} more waiting");
-            ShowStrip(name, figures, p.Total > 0 ? Math.Clamp((double)p.Done / p.Total, 0, 1) : 0, p.Waiting > 0 ? L.T("Cancel all") : null);
+            ShowStrip(name, figures, p.Total > 0 ? Math.Clamp((double)p.Done / p.Total, 0, 1) : 0, CancelAll());
         }
     }
 
