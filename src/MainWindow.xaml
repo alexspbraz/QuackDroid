@@ -607,7 +607,7 @@
                 <TextBlock Text="{local:T 'Queue'}" FontWeight="SemiBold" VerticalAlignment="Center" />
               </DockPanel>
               <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto" Focusable="False">
-                <local:ButtonRow x:Name="QueueList" Focusable="False">
+                <local:ButtonRow x:Name="QueueList" Focusable="False" PreviewMouseLeftButtonDown="QueueClickAgain" PreviewKeyDown="QueueKeyHeld">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
                       <Border BorderBrush="{DynamicResource Edge}" BorderThickness="0,1,0,0" Padding="12,4,4,4" ToolTip="{Binding Path}">
@@ -635,14 +635,14 @@
         <Border x:Name="Footer" Grid.Row="2" Grid.Column="1" Background="{DynamicResource Bg}" Visibility="Collapsed" BorderBrush="{DynamicResource Edge}" BorderThickness="1,1,0,0" Padding="16,0">
           <StackPanel>
             <Grid x:Name="TransferStrip" Visibility="Collapsed" Margin="0,6">
-              <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-              <Grid Background="Transparent" Cursor="Hand" MouseLeftButtonUp="StripClicked" ToolTip="{local:T 'Show the files'}">
+              <Grid.ColumnDefinitions><ColumnDefinition x:Name="StripColumn" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+              <Grid SizeChanged="FitStrip" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="StripClicked" ToolTip="{local:T 'Show the files'}">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition MinWidth="80" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                <TextBlock x:Name="TransferName" MaxWidth="300" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="TransferName" MaxWidth="300" SizeChanged="FitStrip" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <ProgressBar Grid.Column="1" x:Name="Progress" Style="{StaticResource Bar}" Maximum="1" VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.Name="{local:T 'Transfer progress'}" />
-                <TextBlock Grid.Column="2" x:Name="TransferFigures" VerticalAlignment="Center" FontFamily="{StaticResource Din}" FontSize="14" Margin="12,0,0,0" />
+                <TextBlock Grid.Column="2" x:Name="TransferFigures" SizeChanged="FitStrip" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontFamily="{StaticResource Din}" FontSize="14" Margin="12,0,0,0" />
               </Grid>
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0">
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0" SizeChanged="FitStrip">
                 <Button Style="{StaticResource Outlined}" x:Name="CancelButton" Content="{local:T 'Cancel'}" Click="CancelClicked" />
                 <Button x:Name="QueueButton" Visibility="Collapsed" Style="{StaticResource Outlined}" Content="{local:T 'Queue'}" Click="QueueClicked" Margin="8,0,0,0" />
               </StackPanel>

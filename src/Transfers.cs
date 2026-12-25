@@ -150,7 +150,7 @@ class Plan
 record Progress(string File, int Index, int Count, long FileDone, long Done, long Total, double Speed, TimeSpan? Eta, int Waiting);
 
 /// <param name="Retry">What did not arrive, ready to be queued again; null when there is nothing left.</param>
-record Result(Plan Plan, string Message, bool Problem, Plan Retry = null);
+record Result(Plan Plan, string Message, bool Problem, Plan Retry = null, bool Keep = false);
 
 /// <summary>
 /// Copies one job at a time: small files several at once, then big ones one by one. Each file gets a temporary name
@@ -498,7 +498,7 @@ class TransferQueue(int pollMs = 1000, long bigAt = 1 << 20, int settleMs = 3000
             if (time.TotalSeconds >= 1) message += $" ({Format.Size((long)(done / time.TotalSeconds))}/s)";
             if (usedBoth) message += "\n" + L.T("USB and Wi-Fi were both used.");
             if (skipped > 0) message += "\n" + L.N(skipped, "Skipped 1 existing file", "Skipped {0} existing files");
-            return new(plan, Note(message), failed.Count > 0 || left.Count > 0, Left());
+            return new(plan, Note(message), failed.Count > 0 || left.Count > 0, Left(), skipped > 0);
         }
         catch (Exception ex)
         {

@@ -36,7 +36,8 @@ record Step(int Number, string Text);
 
 public partial class MainWindow : Window, INotifyPropertyChanged
 {
-    readonly DispatcherTimer poll = new() { Interval = TimeSpan.FromSeconds(2) }, watch = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    readonly DispatcherTimer poll = new() { Interval = TimeSpan.FromSeconds(2) }, watch = new() { Interval = TimeSpan.FromMilliseconds(500) }, forget = new() { Interval = TimeSpan.FromSeconds(8) };
+    string news;
     readonly TransferQueue queue = new();
     readonly Settings settings = Remember ? Settings.Load(Settings.Default) : new();
     // The search for remembered devices under way, when the next may start, and until when to keep trying by itself.
@@ -262,6 +263,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         // Nobody sees a minimized window; devices catch up within two seconds of coming back, storages within six.
         poll.Tick += async (_, _) => { if (WindowState == WindowState.Minimized) return; await FindDevices(); if (DateTime.Now < lostUntil) ReconnectLost(); };
+        forget.Tick += (_, _) => { forget.Stop(); if (Status.Text == news) Status.Text = ""; };
         watch.Tick += async (_, _) => { ShowCopy(); await ShowFinished(); };
         PlaceWindow();
         ShowRail();
@@ -1011,8 +1013,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         // Rebuilt only on a change: this runs twice a second and would take the keyboard's place away.
         if (jobs.SequenceEqual(listed)) return;
         listed = jobs;
+        var at = QueueList.IsKeyboardFocusWithin ? Enumerable.Range(0, QueueList.Items.Count).FirstOrDefault(i => Row(i)?.IsKeyboardFocusWithin == true) : -1;
         QueueList.ItemsSource = jobs.Select(j => Describe(j.Plan, j.Now)).ToList();
+        if (at < 0 || jobs.Count == 0) return;
+        // Back to the same place for the keyboard; past a row that is cancelling, or up to Close when there is no other.
+        QueueList.UpdateLayout();
+        at = Math.Min(at, jobs.Count - 1);
+        if (!((Job)QueueList.Items[at]).Can) at++;
+        if (at < jobs.Count) Row(at)?.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        else QueueHide.Focus();
     }
+
+    FrameworkElement Row(int i) => (FrameworkElement)QueueList.ItemContainerGenerator.ContainerFromIndex(i);
 
     Job Describe(Plan plan, bool now)
     {
@@ -1046,18 +1058,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         e.Handled = true;
     }
 
+    // The rows move up under the pointer, and focus moves to the next one: a double click or a held key must not take that too.
+    void QueueClickAgain(object sender, MouseButtonEventArgs e) => e.Handled = e.ClickCount > 1;
+
+    void QueueKeyHeld(object sender, KeyEventArgs e) => e.Handled = e.IsRepeat && e.Key is Key.Enter or Key.Space;
+
     void QueueRemoveClicked(object sender, RoutedEventArgs e)
     {
         var job = (Job)((FrameworkElement)sender).DataContext;
-        var at = QueueList.Items.IndexOf(job);
         queue.Remove(job.Plan);
-        if (job.Now) (stopping, listed, at) = (job.Plan, [], at + 1);
+        if (job.Now) (stopping, listed) = (job.Plan, []);
         ShowCopy();
-        // On to the next row, for the keyboard. The running one stays listed until it has stopped.
-        if (QueueList.Items.Count == 0 || !queueOpen) return;
-        QueueList.UpdateLayout();
-        var next = (FrameworkElement)QueueList.ItemContainerGenerator.ContainerFromIndex(Math.Min(at, QueueList.Items.Count - 1));
-        next?.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
     }
 
     void RetryClicked(object sender, RoutedEventArgs e)
@@ -1140,6 +1151,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         CommandManager.InvalidateRequerySuggested();
     }
 
+    // The figures get the room they need and the name what is left, so that the time left is not cut off a small window.
+    void FitStrip(object sender, SizeChangedEventArgs e)
+    {
+        var room = StripColumn.ActualWidth - 24 - 80;
+        TransferFigures.MaxWidth = Math.Max(0, room - 120);
+        TransferName.MaxWidth = Math.Clamp(room - TransferFigures.ActualWidth, 120, 300);
+    }
+
     void ShowStrip(string name, string figures = "", double part = 0, string cancel = null)
     {
         TransferStrip.Visibility = name == null ? Visibility.Collapsed : Visibility.Visible;
@@ -1196,7 +1215,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             var figures = L.T("{0} of {1}", Format.Size(p.Done), Format.Size(p.Total));
             if (p.Speed >= 1) figures += $", {Format.Size((long)p.Speed)}/s";
             if (p.Eta is { } eta) figures += ", " + L.T("{0} left", Format.Time(eta));
-            var name = p.Count > 1 ? L.T("Copying {0} ({1} of {2})", p.File, p.Index, p.Count) : L.T("Copying {0}", p.File);
+            var name = p.Count > 1 ? L.T("Copying ({1} of {2}) {0}", p.File, p.Index, p.Count) : L.T("Copying {0}", p.File);
             ShowStrip(name, figures, p.Total > 0 ? Math.Clamp((double)p.Done / p.Total, 0, 1) : 0, CancelAll());
         }
     }
@@ -1207,7 +1226,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var plan = r.Plan;
         // Reported whatever happens to the refresh: the device may be gone.
         if (r.Problem) { ShowError(r.Message); copyFailed = true; }
-        else Status.Text = r.Message.Replace("\n", ". ");
+        else
+        {
+            var done = Status.Text = r.Message.Replace("\n", ". ");
+            // Old news after a while, counted from the latest copy. A note of skipped files stays.
+            forget.Stop();
+            news = done;
+            if (!r.Keep) forget.Start();
+        }
         if (r.Retry != null) retry.Add(r.Retry);
         RetryButton.Visibility = retry.Count > 0 && copyFailed ? Visibility.Visible : Visibility.Collapsed;
         if (plan.Route.ToWindows)

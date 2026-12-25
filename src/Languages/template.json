@@ -465,7 +465,7 @@
   "and {0} more": "",
   "Preparing to copy": "",
   "{0} left": "",
-  "Copying {0} ({1} of {2})": "",
+  "Copying ({1} of {2}) {0}": "",
   "Copying {0}": "",
   "Cancel all": "",
   "Checking files": "",

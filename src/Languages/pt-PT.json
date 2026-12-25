@@ -467,7 +467,7 @@
   "and {0} more": "e mais {0}",
   "Preparing to copy": "A preparar a cópia",
   "{0} left": "faltam {0}",
-  "Copying {0} ({1} of {2})": "A copiar {0} ({1} de {2})",
+  "Copying ({1} of {2}) {0}": "A copiar ({1} de {2}) {0}",
   "Copying {0}": "A copiar {0}",
   "Cancel all": "Cancelar tudo",
   "Checking files": "A verificar ficheiros",
