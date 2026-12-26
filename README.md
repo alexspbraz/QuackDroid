@@ -33,9 +33,11 @@ Manage files and apps, capture the screen and control a TV, over USB or Wi-Fi.
 
 No account and no tracking. Available in English and Portuguese, and [you can add another language](TRANSLATING.md).
 
-## Get started
+## Requirements
 
 You need Windows 10 or 11, and a device with Android 7 or later.
+
+## Install
 
 1. Press **Download** at the top of this page and pick one file:
    - **QuackDroid-…-setup.exe** installs the app. Best for most people.
