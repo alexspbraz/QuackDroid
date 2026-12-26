@@ -38,7 +38,7 @@ A Windows app for managing an Android device over USB or Wi-Fi: files, apps, cle
 - Screenshots (PNG or JPEG) and recordings, with resolution and quality choices.
 - With scrcpy installed, recordings can have sound (Android 11 or later), you can choose the frame rate, and the limit is an hour instead of 3 minutes.
 - Live view and control through [scrcpy](https://github.com/Genymobile/scrcpy), which the app offers to install.
-- TV remote: arrows, OK, Back, Home, volume, media keys and power. Arrows, OK, Back and Home also work from the PC keyboard. While the remote is open it keeps the device awake, unless you switch that off. A small helper (`src/helper/KeyServer.java`) makes the keys quick.
+- TV remote: arrows, OK, Back, Home, volume, media keys and power. Arrows, OK, Back and Home also work from the PC keyboard. While the remote is open it keeps the device awake, unless you switch that off. A small helper (`src/helper/KeyServer.java`) makes the keys respond quickly.
 
 ### Device and app
 
@@ -84,7 +84,7 @@ In `%LOCALAPPDATA%\QuackDroid` it keeps:
 
 The device log is only kept in memory, unless you press Save to PC. A saved log can hold personal data that apps wrote: read it before you share it.
 
-Thumbnails of pictures on the device, a screenshot on its way to your folder, and an APK from GitHub on its way to the device are kept in the Windows temp folder for a moment and deleted.
+Thumbnails of pictures on the device, a screenshot on its way to your folder, and an APK from GitHub on its way to the device are kept briefly in the Windows temp folder, then deleted.
 
 ## Requirements
 
@@ -117,7 +117,7 @@ dotnet build src -c Release
 
 `QuackDroid.exe --selftest log.txt` checks the parsing, the path rules and the copy engine (between temporary folders) without a device. Adding `--device SERIAL` also writes, reads and deletes a temporary folder on each storage of that device.
 
-`--demo` runs a debug build on invented data, without adb.
+In a debug build, `--demo` runs the app on invented data, without adb.
 
 ## Licence
 
