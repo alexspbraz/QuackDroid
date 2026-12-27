@@ -13,9 +13,7 @@ Manage files and apps, capture the screen and control a TV, over USB or Wi-Fi.
 
 <img src="https://raw.githubusercontent.com/alexspbraz/QuackDroid/main/docs/files.png" width="820" alt="The PC and the device side by side, ready to copy">
 
-<img src="https://raw.githubusercontent.com/alexspbraz/QuackDroid/main/docs/home.png" width="405" align="top" alt="Home: storage, shortcuts and a drop area"> <img src="https://raw.githubusercontent.com/alexspbraz/QuackDroid/main/docs/screen.png" width="405" align="top" alt="Screenshot, recording, live screen and remote control">
-
-<img src="https://raw.githubusercontent.com/alexspbraz/QuackDroid/main/docs/optimize.png" width="820" alt="Optimize: preinstalled apps you can remove, ad blocking and animation speed">
+<img src="https://raw.githubusercontent.com/alexspbraz/QuackDroid/main/docs/home.png" width="820" alt="Home: storage, shortcuts and a drop area">
 
 </div>
 
