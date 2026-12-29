@@ -1075,8 +1075,14 @@ static partial class SelfTest
             var tools = Directory.CreateDirectory(Path.Combine(root, "tools")).FullName;
             Is(Mirror.Find(["", ".", "tools", tools]) == null, "no scrcpy");
             File.WriteAllText(Path.Combine(tools, "scrcpy.exe"), "");
-            Is(Mirror.Find(["", ".", Path.GetRelativePath(Environment.CurrentDirectory, tools), root, $" \"{tools}\" "]) == Path.Combine(tools, "scrcpy.exe")
-                && Mirror.Find([Path.GetRelativePath(Environment.CurrentDirectory, tools)]) == null, "scrcpy only from a full path");
+            // From root, "tools" really is relative: between two drives, no relative path to it exists.
+            var cwd = Environment.CurrentDirectory;
+            Environment.CurrentDirectory = root;
+            try
+            {
+                Is(Mirror.Find(["", ".", "tools", root, $" \"{tools}\" "]) == Path.Combine(tools, "scrcpy.exe") && Mirror.Find(["tools"]) == null, "scrcpy only from a full path");
+            }
+            finally { Environment.CurrentDirectory = cwd; }
 
             var pc = Directory.CreateDirectory(Path.Combine(root, "pc")).FullName;
             LocalFiles.MakeFolder(pc, "New");
