@@ -17,6 +17,9 @@ class Settings
     public bool Maximized { get; set; }
     public string PcFolder { get; set; }
     public string DeviceFolder { get; set; }
+    /// <summary>Column widths of the two file lists.</summary>
+    public Dictionary<string, double> PcColumns { get; set; } = [];
+    public Dictionary<string, double> DeviceColumns { get; set; } = [];
     /// <summary>Read from older versions only: now the first of Network.</summary>
     public string WifiAddress { get; set; }
     /// <summary>Addresses connected to over the network, the newest first.</summary>
@@ -76,12 +79,18 @@ class Settings
             s.MyApps = [.. (s.MyApps ?? []).Where(a => a != null && QuackDroid.MyApps.Repo(a) == a)];
             if (s.Network.Count == 0) s.Network = Reconnect.Usable([s.WifiAddress]);
             s.WifiAddress = null;
+            s.PcColumns = Columns(s.PcColumns);
+            s.DeviceColumns = Columns(s.DeviceColumns);
             // 1e999 reads as infinity, which cannot be written back.
             if (!double.IsFinite(s.Left + s.Top + s.Width + s.Height)) s.Left = s.Top = s.Width = s.Height = 0;
             return s;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return new(); }
     }
+
+    // WPF throws on a negative width.
+    static Dictionary<string, double> Columns(Dictionary<string, double> widths) =>
+        new((widths ?? []).Where(w => w.Value is >= 60 and <= 10000));
 
     public void Save(string file)
     {

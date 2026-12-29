@@ -113,7 +113,7 @@
 
     <Grid x:Name="DropArea" Background="Transparent" AllowDrop="True" DragEnter="DragOverList" DragOver="DragOverList" DragLeave="DragLeft" Drop="Dropped">
       <ListView x:Name="Files" Background="Transparent" BorderThickness="0" Padding="0" Margin="8,0" SelectionMode="Extended" TextSearch.TextPath="Name"
-                ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="ShowCounts" MouseDoubleClick="FileDoubleClicked" PreviewMouseLeftButtonDown="ListPressed" PreviewMouseMove="ListMoved" PreviewMouseLeftButtonUp="ListReleased" SizeChanged="FitColumns" GridViewColumnHeader.Click="SortClicked">
+                ScrollViewer.HorizontalScrollBarVisibility="Auto" SelectionChanged="ShowCounts" MouseDoubleClick="FileDoubleClicked" PreviewMouseLeftButtonDown="ListPressed" PreviewMouseMove="ListMoved" PreviewMouseLeftButtonUp="ListReleased" SizeChanged="FitColumns" GridViewColumnHeader.Click="SortClicked">
         <ListView.InputBindings>
           <KeyBinding Key="Enter" Command="{Binding Open}" />
           <KeyBinding Key="Back" Command="{Binding Up}" />
@@ -149,13 +149,24 @@
                 <Setter Property="Template">
                   <Setter.Value>
                     <ControlTemplate TargetType="GridViewColumnHeader">
+                      <Grid>
                       <Border x:Name="Head" Background="Transparent" CornerRadius="6" Height="32" Padding="8,0">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
                           <ContentPresenter VerticalAlignment="Center" />
                           <TextBlock x:Name="Arrow" Text="{TemplateBinding Tag}" Style="{StaticResource Icon}" FontSize="10" Margin="6,2,0,0" />
                         </StackPanel>
                       </Border>
+                      <!-- The name is WPF's: with it the header resizes its column. -->
+                      <Thumb x:Name="PART_HeaderGripper" HorizontalAlignment="Right" Width="8" Cursor="SizeWE">
+                        <Thumb.Template>
+                          <ControlTemplate TargetType="Thumb">
+                            <Border Background="Transparent"><Rectangle Width="1" Margin="0,8" HorizontalAlignment="Right" Fill="{DynamicResource Edge}" /></Border>
+                          </ControlTemplate>
+                        </Thumb.Template>
+                      </Thumb>
+                      </Grid>
                       <ControlTemplate.Triggers>
+                        <Trigger Property="Role" Value="Padding"><Setter TargetName="PART_HeaderGripper" Property="Visibility" Value="Collapsed" /></Trigger>
                         <Trigger Property="Tag" Value=""><Setter TargetName="Arrow" Property="Visibility" Value="Collapsed" /></Trigger>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Head" Property="Background" Value="{DynamicResource Hover}" /></Trigger>
                       </ControlTemplate.Triggers>
@@ -193,7 +204,7 @@
             </GridViewColumn>
             <GridViewColumn x:Name="ModifiedColumn" Width="140">
               <GridViewColumnHeader Content="{local:T 'Modified'}" CommandParameter="Modified" HorizontalContentAlignment="Right" />
-              <GridViewColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Modified}" Foreground="{DynamicResource Soft}" TextAlignment="Right" Margin="0,0,2,0" /></DataTemplate></GridViewColumn.CellTemplate>
+              <GridViewColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Modified}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Soft}" TextAlignment="Right" Margin="0,0,2,0" /></DataTemplate></GridViewColumn.CellTemplate>
             </GridViewColumn>
           </GridView>
         </ListView.View>

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace QuackDroid;
 
-/// <summary>Debug builds only: "--demo [nodevice|unauthorized|noadb] [--light]" runs the app on invented data, without adb.
+/// <summary>Debug builds only: "--demo [nodevice|unauthorized|noadb|mtp|mtplocked] [--light]" runs the app on invented data, without adb.
 /// QUACK_DEMO_LOG names a file that gets every adb command the app would have run.</summary>
 static class Demo
 {
@@ -25,16 +25,26 @@ static class Demo
     {
         if (args.Contains("--demo"))
         {
-            State = args.FirstOrDefault(x => x is "nodevice" or "unauthorized" or "noadb") ?? "";
+            State = args.FirstOrDefault(x => x is "nodevice" or "unauthorized" or "noadb" or "mtp" or "mtplocked") ?? "";
+            if (State is "mtp" or "mtplocked") Mtp.Fake = ([new("demo-mtp", "Pixel 8", "DEMOMTP")], Phone(State == "mtp"));
             Adb.Fake = Answer;
         }
         return args.Contains("--light");
     }
 
+    static SelfTest.FakeStore Phone(bool open)
+    {
+        var store = new SelfTest.FakeStore();
+        foreach (var path in new[] { "Internal/DCIM/", "Internal/Download/tide-tables-2026.pdf", "Internal/Download/platform-notes.txt", "Internal/Pictures/", "CARD/Films/" })
+            store.Put(path, "demo");
+        if (!open) store.NoStorage();
+        return store;
+    }
+
     // Files "uploaded" so far, with their size.
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> Uploaded = new();
 
-    static async Task<(int, string, string)> Answer(string[] a, CancellationToken ct)
+    internal static async Task<(int, string, string)> Answer(string[] a, CancellationToken ct)
     {
         if (a[0] != "devices" && Environment.GetEnvironmentVariable("QUACK_DEMO_LOG") is { } log) lock (Folders) File.AppendAllText(log, string.Join(" ", a) + "\n");
         a = [.. a.Where(x => x != "-Z")];
@@ -53,7 +63,7 @@ static class Demo
         }
         if (a[0] is "connect" or "pair") { await Task.Delay(500, ct); return (0, "failed to connect to " + a[1], ""); }
         if (a[0] == "devices")
-            return (0, "List\n" + State switch { "nodevice" => "", "unauthorized" => "demo unauthorized\n", _ => "demo device model:Pixel_8\ndemo2 device model:Galaxy_Tab_S9\n" }, "");
+            return (0, "List\n" + State switch { "nodevice" or "mtp" or "mtplocked" => "", "unauthorized" => "demo unauthorized\n", _ => "demo device model:Pixel_8\ndemo2 device model:Galaxy_Tab_S9\n" }, "");
         var cmd = a[^1];
         if (cmd.StartsWith("getprop ro.product.manufacturer")) return (0, "Google\nPixel 8\n14\n34\n  level: 82\n  temperature: 287\n", "");
         if (cmd.StartsWith("getprop ro.product.brand"))

@@ -35,6 +35,11 @@ public partial class App : Application
         var light = false;
 #if DEBUG
         light = Demo.Start(e.Args);
+        if (e.Args.Contains("--uitest"))
+        {
+            UiTest.Start(e.Args);
+            return;
+        }
 #endif
         var saved = Settings.Load(Settings.Default);
         // Before anything with words in it. The self-test above stays English.

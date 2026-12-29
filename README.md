@@ -45,6 +45,8 @@ You need Windows 10 or 11, and a device with Android 7 or later.
 4. In Developer options, turn on **USB debugging** and plug the device in. For Wi-Fi, turn on **Wireless debugging** (or **Network debugging** on a TV) and press **Connect over the network** in the app.
 5. Accept the prompt on the device.
 
+**Only copying files?** You can skip steps 3 to 5. Plug the phone in, unlock it and choose **File transfer** in its USB notification.
+
 Windows may show a blue warning the first time, because the app is not code signed. Click **More info**, then **Run anyway**.
 
 ## Read more

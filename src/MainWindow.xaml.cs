@@ -50,7 +50,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         get
         {
 #if DEBUG
-            if (Adb.Fake != null) return false;
+            if (Adb.Fake != null || UiTest.Running) return false;
 #endif
             return true;
         }
@@ -65,12 +65,32 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     CancellationTokenSource stop;
     Func<Task> noticeAction;
     // What a drag that started in the device pane carries.
-    (string Serial, string[] Paths) dragged;
+    (IDeviceFiles From, string[] Paths) dragged;
 
     const string DeviceFiles = "quack-device-files";
 
-    string Serial => device is { Ready: true } d ? d.Serial : null;
+    /// <summary>The adb serial of the device that is shown: null for one reached as "File transfer" only.</summary>
+    string Serial => device is { Ready: true, Mtp: false } d ? d.Serial : null;
+    /// <summary>The files of the device that is shown; null when there is none, or it shows none.</summary>
+    IDeviceFiles Drive => device is not { Ready: true } d || locked ? null : d.Mtp ? new MtpFiles(d.Serial["mtp:".Length..]) : new AdbFiles(d.Serial);
+    /// <summary>An MTP device that lists no storage.</summary>
+    bool locked;
+    /// <summary>A copy to an MTP device ended and its list was not read again yet.</summary>
+    bool stale;
+    /// <summary>The USB serial of each MTP device seen, to know one again that was plugged in elsewhere.</summary>
+    readonly Dictionary<string, string> mtpSerials = [];
     CancellationToken Token => stop?.Token ?? default;
+
+    bool FilesIdle() => Drive != null && !working && !closing;
+
+    /// <summary>For the self-test: whether opening, going back and dragging work in both panes with this device.</summary>
+    internal bool PanesWork(Device d)
+    {
+        device = d;
+        var work = Pc.Idle() && Phone.Idle();
+        device = null;
+        return work;
+    }
 
     public FilePane PcPane => Pc;
     public FilePane PhonePane => Phone;
@@ -120,13 +140,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         bool Idle() => Serial != null && !working && !closing;
         // Not on the list of drives: there is no folder there to put anything in or take anything from.
-        bool InDevice() => Idle() && Phone.Dir != Folders.Drives;
+        bool InDevice() => FilesIdle() && Phone.Dir != Folders.Drives;
         // Files on the device do not change under a running copy.
-        bool Still() => Idle() && !queue.Busy;
+        bool Still() => FilesIdle() && !queue.Busy;
         Command Do(Func<Task> run, Func<bool> can, Func<FilePane> pane) => new(() => Act(run, pane()), can);
 
         CopyToDevice = Do(() => Upload(Pc.ChosenPaths), () => InDevice() && Pc.Dir.Length > 0 && Pc.Files.SelectedItems.Count > 0, () => Pc);
-        CopyToPc = Do(() => Transfer(AdbSide.PullRoute(Serial), Phone.ChosenPaths, Pc.Dir), () => InDevice() && Pc.Dir.Length > 0 && Phone.Files.SelectedItems.Count > 0, () => Phone);
+        CopyToPc = Do(() => Transfer(Drive.Pull(), Phone.ChosenPaths, Pc.Dir), () => InDevice() && Pc.Dir.Length > 0 && Phone.Files.SelectedItems.Count > 0, () => Phone);
         // Their shortcuts work in the whole window, but only while the files are shown.
         UploadFiles = Do(PickFiles, () => InDevice() && Browser.IsVisible, () => Phone);
         UploadFolder = Do(PickFolder, InDevice, () => Phone);
@@ -147,9 +167,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 if (pane.Dir.Length > 0 && (pane == Pc || Serial != null)) await Act(() => pane.Go(pane.Dir), pane);
         }, () => !busy && !working && !closing);
         PcSearch = Do(() => Search(Pc), () => !working && !closing && Pc.Dir.Length > 0, () => Pc);
-        PhoneSearch = Do(() => Search(Phone), InDevice, () => Phone);
+        PhoneSearch = Do(() => Search(Phone), () => InDevice() && Serial != null, () => Phone);
         PcSizes = Do(() => AddUp(Pc), () => !working && !closing && Pc.Dir.Length > 0, () => Pc);
-        PhoneSizes = Do(() => AddUp(Phone), InDevice, () => Phone);
+        PhoneSizes = Do(() => AddUp(Phone), () => InDevice() && Serial != null, () => Phone);
         PcPin = Do(() => Pin(new(Pc.Dir, false)), () => !closing && Pc.Dir.Length > 0, () => Pc);
         PhonePin = Do(() => Pin(new(Phone.Dir, true)), InDevice, () => Phone);
         Screenshot = Do(TakeScreenshot, Idle, () => Phone);
@@ -209,7 +229,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         AppList.Install = (file, from) => InstallApks([file], from);
         AppList.Saved = async () => { if (Pc.Dir.Length > 0) await Pc.Go(Pc.Dir); };
 
-        Pc.Idle = Phone.Idle = Idle;
+        Pc.Idle = Phone.Idle = FilesIdle;
         Pc.Run = run => Act(run, Pc);
         // Off the window's thread: a sleeping disk or a lost network drive can take seconds.
         Pc.List = d =>
@@ -231,22 +251,24 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             if (Pc.Dir.Length > 0) DragDrop.DoDragDrop(Pc.Files, new DataObject(DataFormats.FileDrop, items.Select(x => Path.Combine(Pc.Dir, x.Name)).ToArray()), DragDropEffects.Copy);
         };
-        Pc.Accepts = data => dragged.Paths != null && data.GetDataPresent(DeviceFiles) && Idle() && !busy && Pc.Dir.Length > 0 ? L.T("Copy to {0}", LocalFiles.Crumbs(Pc.Dir)[^1].Label) : null;
+        Pc.Accepts = data => dragged.Paths != null && data.GetDataPresent(DeviceFiles) && FilesIdle() && !busy && Pc.Dir.Length > 0 ? L.T("Copy to {0}", LocalFiles.Crumbs(Pc.Dir)[^1].Label) : null;
         Pc.Take = _ =>
         {
-            var (serial, paths) = dragged;
+            var (from, paths) = dragged;
             var to = Pc.Dir;
-            return () => Transfer(AdbSide.PullRoute(serial), paths, to);
+            return () => Transfer(from.Pull(), paths, to);
         };
         Pc.Picture = (x, path, ct) => settings.Thumbnails && Thumbnails.Supported(x.Name, x.Size, false) ? () => Thumbnails.Load(null, path, x, ct) : null;
         // Not while copying: previews would take bandwidth from the files being copied.
         Phone.Picture = (x, path, ct) => settings.Thumbnails && Serial is { } s && !queue.Busy && Thumbnails.Supported(x.Name, x.Size, true)
             ? () => queue.Busy ? Task.FromResult<ImageSource>(null) : Thumbnails.Load(s, path, x, ct) : null;
+        Pc.Widths = settings.PcColumns;
+        Phone.Widths = settings.DeviceColumns;
         Pc.Setup(L.T("Files on this PC"), Menu("PcMenu"), new(PcDelete, Key.Delete, ModifierKeys.None), new(PcRename, Key.F2, ModifierKeys.None),
             new(PcNewFolder, Key.N, ModifierKeys.Control | ModifierKeys.Shift));
 
         Phone.Run = run => Act(run, Phone);
-        Phone.List = d => Serial == null ? throw new IOException(L.T("No device is connected.")) : d == Folders.Drives ? Task.FromResult(Folders.List(places)) : Opening(Adb.List(Serial, d, Token));
+        Phone.List = d => Drive is not { } drive ? throw new IOException(L.T("No device is connected.")) : d == Folders.Drives ? Task.FromResult(Folders.List(places)) : Opening(drive.List(d, Token));
         Phone.Clean = d => Folders.Clean(d, places);
         Phone.ParentOf = d => Folders.Parent(d, places);
         Phone.Describe = (dir, x) => Folders.Describe(dir, x, places);
@@ -258,7 +280,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         Phone.Drag = items =>
         {
             if (Phone.Dir == Folders.Drives) return;
-            dragged = (Serial, [.. items.Select(x => Adb.Join(Phone.Dir, x.Name))]);
+            dragged = (Drive, [.. items.Select(x => Adb.Join(Phone.Dir, x.Name))]);
             try { DragDrop.DoDragDrop(Phone.Files, new DataObject(DeviceFiles, "files"), DragDropEffects.Copy); }
             finally { dragged = default; }
         };
@@ -268,7 +290,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             new(NewFolder, Key.N, ModifierKeys.Control | ModifierKeys.Shift));
 
         // Nobody sees a minimized window; devices catch up within two seconds of coming back, storages within six.
-        poll.Tick += async (_, _) => { if (WindowState == WindowState.Minimized) return; await FindDevices(); if (DateTime.Now < lostUntil) ReconnectLost(); };
+        poll.Tick += async (_, _) => { if (busy || closing) { await LetGoOfPhonesThatLeft(); return; } if (WindowState == WindowState.Minimized) return; await FindDevices(); if (DateTime.Now < lostUntil) ReconnectLost(); };
         forget.Tick += (_, _) => { forget.Stop(); if (Status.Text == news) Status.Text = ""; };
         watch.Tick += async (_, _) => { ShowCopy(); await ShowFinished(); };
         PlaceWindow();
@@ -494,10 +516,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         var page = Nav(settings.Page);
         var ready = Serial != null;
+        var files = Drive != null && page == NavFiles;
         static Visibility If(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = If(page == NavSettings);
-        Notice.Visibility = If(!ready && page != NavSettings);
-        Browser.Visibility = If(ready && page == NavFiles);
+        Notice.Visibility = If(!ready && !files && page != NavSettings);
+        Browser.Visibility = If(files);
         AppList.Visibility = If(ready && page == NavApps);
         Optimizer.Visibility = If(ready && page == NavOptimize);
         ScreenPage.Visibility = If(ready && page == NavScreen);
@@ -514,7 +537,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     void ShowTitle()
     {
         var page = Nav(settings.Page);
-        Title = (Serial == null && page != NavSettings ? "" : (page == NavFiles ? PhoneCrumbs(Phone.Dir)[^1].Label : page.Content) + " - ") + "QuackDroid";
+        Title = (Serial == null && !(Drive != null && page == NavFiles) && page != NavSettings ? "" : (page == NavFiles ? PhoneCrumbs(Phone.Dir)[^1].Label : page.Content) + " - ") + "QuackDroid";
     }
 
     async Task OpenPage()
@@ -647,6 +670,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         stop?.Cancel();
         queue.Cancel();
         ShowStrip(L.T("Stopping"));
+        // A cancelled copy ends at once. One still there is stuck in a phone that stopped answering.
+        if (await Task.WhenAny(queue.Idle, Task.Delay(15000)) != queue.Idle) MtpSide.LeaveAllBut([]);
         await queue.Idle;
         // An item being deleted or uninstalled is finished, not cut off halfway, and unfinished files are removed.
         // WhenAny: its failure is shown elsewhere.
@@ -676,23 +701,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         ShowNotice(L.T("Starting adb"), "", [], null, null);
         if (await Task.Run(Adb.Find) == null)
         {
+            // A phone set to "File transfer" needs no adb: keep looking for one.
+            poll.Start();
 #if DEBUG
             if (Adb.Fake == null || Demo.State == "noadb")
 #endif
             {
-                var about = L.T("QuackDroid needs adb, a free tool from Google.");
-                // Once: if winget did not manage it, the steps by hand are what is left.
-                if (File.Exists(Mirror.Winget) && !adbInstallTried)
-                {
-                    ShowNotice(L.T("adb is missing"), about + " " + L.T("QuackDroid can install it with Windows’ own installer (winget)."), [], L.T("Install adb"), InstallAdb);
-                    AddNoticeLink(L.T("Do it by hand"), async () => { adbInstallTried = true; await Start(); });
-                    return;
-                }
-                ShowNotice(L.T("adb is missing"), about,
-                    [L.T("Download “SDK Platform-Tools for Windows” and unzip it."), L.T("Put the platform-tools folder in {0}", AppContext.BaseDirectory.TrimEnd('\\')), L.T("Press “Try again”.")],
-                    L.T("Try again"), Start);
-                if (File.Exists(Mirror.Winget)) AddNoticeLink(L.T("Install adb"), async () => await InstallAdb());
-                AddNoticeLink(L.T("Open the download page"), () => Process.Start(new ProcessStartInfo("https://developer.android.com/tools/releases/platform-tools") { UseShellExecute = true }));
+                ShowAdbMissing();
                 return;
             }
         }
@@ -705,10 +720,31 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             (searchFrom, lostUntil) = (DateTime.Now.AddSeconds(2), DateTime.Now.AddSeconds(30));
             poll.Start();
         }
-        catch (Exception ex) { ShowNotice(L.T("adb did not start"), ex.Message, [], L.T("Try again"), Start); }
+        catch (Exception ex)
+        {
+            ShowNotice(L.T("adb did not start"), ex.Message, [], L.T("Try again"), Start);
+            poll.Start();
+        }
     }
 
     bool adbInstallTried;
+
+    void ShowAdbMissing()
+    {
+        var about = L.T("QuackDroid needs adb, a free tool from Google.");
+        // Once: if winget did not manage it, the steps by hand are what is left.
+        if (File.Exists(Mirror.Winget) && !adbInstallTried)
+        {
+            ShowNotice(L.T("adb is missing"), about + " " + L.T("QuackDroid can install it with Windows’ own installer (winget)."), [], L.T("Install adb"), InstallAdb);
+            AddNoticeLink(L.T("Do it by hand"), async () => { adbInstallTried = true; await Start(); });
+            return;
+        }
+        ShowNotice(L.T("adb is missing"), about,
+            [L.T("Download “SDK Platform-Tools for Windows” and unzip it."), L.T("Put the platform-tools folder in {0}", AppContext.BaseDirectory.TrimEnd('\\')), L.T("Press “Try again”.")],
+            L.T("Try again"), Start);
+        if (File.Exists(Mirror.Winget)) AddNoticeLink(L.T("Install adb"), async () => await InstallAdb());
+        AddNoticeLink(L.T("Open the download page"), () => Process.Start(new ProcessStartInfo("https://developer.android.com/tools/releases/platform-tools") { UseShellExecute = true }));
+    }
 
     void AddNoticeLink(string text, Action click)
     {
@@ -751,12 +787,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         ShowPage();
         remote?.Follow(Serial, device?.Model);
         if (Serial != null) return;
-        if (device == null)
+        if (device == null && Adb.Exe == null && !Faked) ShowAdbMissing();
+        else if (device == null)
         {
-            ShowNotice(L.T("Connect an Android device"), L.T("Looking for devices…"), [], null, null);
+            ShowNotice(L.T("Connect an Android device"), L.T("Looking for devices…") + "\n" + L.T("Without USB debugging: unlock the phone and choose “File transfer”."), [], null, null);
             NoticeCards.Visibility = Visibility.Visible;
         }
-        else if (device.State == "unauthorized")
+        else if (locked)
+            ShowNotice(L.T("Unlock the device"), L.T("Then choose “File transfer” again, or plug it in again."), [], null, null);
+        else if (device.Mtp && !device.NotAllowed && Adb.Exe == null && !Faked) ShowAdbMissing();
+        else if (device.Mtp && !device.NotAllowed)
+            ShowNotice(L.T("This needs USB debugging"), L.T("Turn on USB debugging in Developer options."), [], null, null);
+        else if (device.State == "unauthorized" || device.NotAllowed)
         {
             ShowNotice(device.Model == device.Serial ? L.T("Allow this PC on the device") : L.T("Allow this PC on {0}", device.Model), L.T("The device is connected and waiting for your permission."),
                 [L.T("Unlock the device."), L.T("Accept “Allow USB debugging”. Tick “Always allow” to skip this next time.")], null, null);
@@ -787,13 +829,25 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         polling = true;
         try
         {
-            var found = await Adb.Devices();
-            List<Device> all = found;
-            (found, prefer) = Reconnect.Once(all, await Reconnect.Pairs(all), prefer ?? device?.Serial);
+            List<Device> found = [], all = [];
+            Exception broken = null;
+            prefer ??= device?.Serial;
+            try
+            {
+                if (Adb.Exe != null || Faked)
+                {
+                    found = all = await Adb.Devices();
+                    (found, prefer) = Reconnect.Once(all, await Reconnect.Pairs(all), prefer);
+                }
+            }
+            catch (Exception ex) { broken = ex; }
+            found = await WithMtp(found, Adb.Exe != null && broken == null);
+            // A phone on File transfer still shows when adb does not work.
+            if (broken != null && !found.Any(d => d.Mtp)) throw broken;
             if (busy || closing) return;
             if (pollFailed && !copyFailed) ErrorBar.Visibility = Visibility.Collapsed;
             pollFailed = false;
-            var next = found.Find(d => d.Serial == prefer) ?? found.Find(d => d.Serial == device?.Serial) ?? found.Find(d => d.Ready) ?? found.FirstOrDefault();
+            var next = found.Find(d => d.Serial == prefer) ?? found.Find(d => d.Serial == device?.Serial) ?? found.Find(d => Mtp.SamePhone(device, d)) ?? found.Find(d => d.Ready) ?? found.FirstOrDefault();
             // Only one that worked: a failed attempt is listed for a moment too. Wireless debugging being turned off and on takes a while.
             if (Devices.Items.Cast<Device>().Any(d => d.Wireless && d.Ready && !all.Any(f => f.Serial == d.Serial && f.State != "offline")))
                 (searchFrom, lostUntil) = (DateTime.Now.AddSeconds(5), DateTime.Now.AddMinutes(2));
@@ -817,6 +871,53 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         finally { polling = false; }
     }
 
+    static bool Faked =>
+#if DEBUG
+        Adb.Fake != null;
+#else
+        false;
+#endif
+
+    // The serial number behind each network address, asked once.
+    readonly Dictionary<string, string> numbers = [];
+
+    List<MtpDevice> lastMtp = [];
+    Task<List<MtpDevice>> listing;
+    readonly Dictionary<string, DateTime> mtpSince = [];
+
+    /// <summary>Also asked while busy or closing: an unplug is what frees a window waiting on a phone that stopped answering.</summary>
+    async Task LetGoOfPhonesThatLeft()
+    {
+        listing ??= Task.Run(Mtp.Devices);
+        try
+        {
+            lastMtp = await listing.WaitAsync(TimeSpan.FromSeconds(5));
+            listing = null;
+            MtpSide.LeaveAllBut(lastMtp.Select(d => d.Id));
+        }
+        catch (TimeoutException) { } // asked again, not a second time beside it
+        catch (Exception) { listing = null; }
+    }
+
+    /// <summary>Adds the phones that are only reachable as "File transfer".</summary>
+    async Task<List<Device>> WithMtp(List<Device> found, bool adbRunning)
+    {
+        // Nothing here may stop adb's devices showing. A driver that hangs or fails leaves the last answer.
+        await LetGoOfPhonesThatLeft();
+        var mtp = Mtp.Settled(lastMtp, found, adbRunning, mtpSince, DateTime.Now);
+        if (mtp.Count == 0) return found;
+        foreach (var d in mtp) mtpSerials[d.Id] = d.UsbSerial;
+        List<string> wireless = [];
+        foreach (var d in found.Where(d => d.Ready && d.Wireless))
+            try
+            {
+                if (!numbers.TryGetValue(d.Serial, out var number)) numbers[d.Serial] = number = (await Adb.Quick(d.Serial, "getprop ro.serialno", default)).Trim();
+                wireless.Add(number);
+            }
+            catch (Exception ex) when (ex is IOException or Win32Exception or OperationCanceledException) { }
+        return Mtp.Merge(found, mtp, wireless);
+    }
+
     /// <summary>Quietly, for remembered network devices that are not there: at start, when one drops, and on coming back to the window.</summary>
     async void ReconnectLost()
     {
@@ -824,7 +925,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (Adb.Fake != null) return;
 #endif
         // Not while a dialog is open: it may be connecting the same device.
-        if (search != null || busy || closing || !poll.IsEnabled || settings.Network.Count == 0 || DialogOpen || DateTime.Now < searchFrom) return;
+        if (Adb.Exe == null || search != null || busy || closing || !poll.IsEnabled || settings.Network.Count == 0 || DialogOpen || DateTime.Now < searchFrom) return;
         var dropped = DateTime.Now < lostUntil;
         using var stopped = search = new CancellationTokenSource();
         try
@@ -860,6 +961,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     /// <summary>A card or drive plugged in or pulled out shows by itself. At every third look: "sm" starts a whole Java program on the device.</summary>
     async Task CheckStorages()
     {
+        // A locked phone: look again until it shows its storage.
+        if (device is { Mtp: true, Ready: true } waiting && (locked || places.Count == 0) && !busy && !queue.Busy && ++checks % 3 == 0)
+        {
+            try
+            {
+                // A phone that does not answer must not stop the looking for devices.
+                using var limit = new CancellationTokenSource(10_000);
+                if ((await new MtpFiles(waiting.Serial["mtp:".Length..]).Places([], limit.Token)).Count > 0 && waiting == device) await UseDevice(waiting);
+            }
+            catch (Exception ex) when (ex is IOException or OperationCanceledException) { }
+            return;
+        }
         if (Serial is not { } serial || busy || places.Count == 0 || ++checks % 3 != 0) return;
         List<Place> now;
         try { now = await Adb.Volumes(serial); }
@@ -886,28 +999,43 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         device = d;
         places = [];
+        locked = false;
         Phone.Reset("/sdcard");
         Status.Text = "";
         ShowDevice();
-        if (Serial != null) await Guard(async () =>
+        if (Drive != null) await Guard(async () =>
         {
+            // Plugged in again: what was known of it may be of before.
+            if (d.Mtp && !queue.Busy) await MtpSide.For(d.Serial["mtp:".Length..]).Reset();
             await LoadPlaces();
+            if (places.Count == 0)
+            {
+                locked = true;
+                ShowDevice();
+                return;
+            }
             // The folder of last time may not exist on this device.
             if (settings.DeviceFolder is { } last && (last == Folders.Drives || Folders.Inside(last, places)))
                 try { await Phone.Go(last); return; }
                 catch (Exception ex) when (ex is not OperationCanceledException) { }
-            await Phone.Go("/sdcard");
+            // A camera or card reader may have no internal storage.
+            await Phone.Go(Folders.Inside("/sdcard", places) ? "/sdcard" : places[0].Path);
         }, Phone);
+        // Files is all such a phone offers. Only from Home: whoever is elsewhere is busy there.
+        if (d is { Mtp: true } && Drive != null && Nav(settings.Page) == NavHome) NavFiles.IsChecked = true;
         await OpenPage();
     }
 
     /// <summary>Reads the storages again. Whoever asks may be the first to notice that a drive is gone, so the pane follows here.</summary>
     async Task LoadPlaces()
     {
+        // Locked or gone meanwhile.
+        if (Drive is not { } drive) return;
         var before = places;
-        places = await Adb.Places(Serial, before, Token);
+        places = await drive.Places(before, Token);
         // Without an answer only the pinned folders get a button.
-        try { common = (await Adb.Quick(Serial, Folders.ExistingCommand(places), Token)).Split('\n', StringSplitOptions.TrimEntries); }
+        // Over MTP this would wait for the file being copied: what was known stays.
+        try { if (!(device is { Mtp: true } && queue.Busy)) common = await drive.Existing(places, Token); }
         catch (IOException) { common = []; }
         Phone.ShowShortcuts();
         Phone.ShowCrumbs();
@@ -1047,7 +1175,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         // By the job's own route: it may be for another device than the one selected now.
         var windows = plan.Route.ToWindows;
-        var place = windows ? L.T("This PC") : Devices.Items.Cast<Device>().FirstOrDefault(d => d.Serial == (plan.Route.To as AdbSide)?.Serial)?.Model;
+        var place = windows ? L.T("This PC") : Devices.Items.Cast<Device>().FirstOrDefault(d => IsTarget(plan, d))?.Model;
         var folder = plan.Target.TrimEnd('/', '\\').Split('/', '\\')[^1];
         var to = place == null ? plan.Target : folder.Length == 0 ? place : place + ", " + folder;
         var going = now && plan == stopping;
@@ -1100,6 +1228,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             // Wireless debugging picks another port each time it starts, and the job still holds the old one.
             if (plan.Route.Serial is { } was && Serial is { } now && was != now && Reconnect.SamePlace(was, now))
                 plan.Route = plan.Route.ToWindows ? AdbSide.PullRoute(now) : AdbSide.PushRoute(now);
+            // The same phone in another USB port has another id.
+            // Its own id being back is enough; a phone without a serial number has nothing else.
+            var there = plan.Route.Device is not { } id ? null
+                : Devices.Items.Cast<Device>().Any(d => d.Serial == "mtp:" + id && d.Ready) ? id
+                : device is { Mtp: true, Ready: true, UsbSerial: { } number } shown && mtpSerials.GetValueOrDefault(id) == number ? shown.Serial["mtp:".Length..]
+                : null;
+            if (there != null)
+            {
+                // Not Drive: the phone may be locked right now, and the job must not be lost.
+                var files = new MtpFiles(there);
+                plan.Route = plan.Route.ToWindows ? files.Pull() : files.Push();
+            }
             queue.Add(plan);
         }
         ShowCopy();
@@ -1191,14 +1331,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
 
     // A copy stays visible, and can be cancelled, when its device goes away.
-    void ShowFooter() => Footer.Visibility = Serial != null || queue.Busy || closing || working && adbInstallTried && Adb.Exe == null ? Visibility.Visible : Visibility.Collapsed;
+    void ShowFooter() => Footer.Visibility = Drive != null || queue.Busy || closing || working && adbInstallTried && Adb.Exe == null ? Visibility.Visible : Visibility.Collapsed;
 
     // ---- Browsing ----
 
     /// <summary>Offers Cancel when a folder takes long to open.</summary>
     async Task<List<Entry>> Opening(Task<List<Entry>> list)
     {
-        if (await Task.WhenAny(list, Task.Delay(1500)) != list && !working) ShowWork(true, L.T("Opening the folder"));
+        if (await Task.WhenAny(list, Task.Delay(1500)) != list && !working) ShowWork(true, queue.Busy && device is { Mtp: true } ? L.T("Waiting for the copy") : L.T("Opening the folder"));
         return await list;
     }
 
@@ -1257,13 +1397,27 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             if (plan.Target == Pc.Dir) await Guard(() => Pc.Go(Pc.Dir));
         }
-        else if (plan.Route.To is AdbSide to && to.Serial == Serial)
+        // Over MTP the list waits for the file being sent, so it is read again when the queue is done.
+        else if (IsTarget(plan, device) && device.Mtp && queue.Busy) stale = true;
+        else if (IsTarget(plan, device))
             await Guard(async () =>
             {
                 await LoadPlaces();
                 if (plan.Target == Phone.Dir) await Phone.Go(Phone.Dir);
             });
+        if (stale && !queue.Busy && device is { Mtp: true })
+        {
+            stale = false;
+            await Guard(async () =>
+            {
+                await LoadPlaces();
+                if (Drive != null) await Phone.Go(Phone.Dir);
+            });
+        }
     }
+
+    static bool IsTarget(Plan plan, Device d) =>
+        d != null && (plan.Route.Device is { } id ? d.Serial == "mtp:" + id : d.Serial == (plan.Route.To as AdbSide)?.Serial);
 
     /// <summary>Scans, asks about anything that would be left out or replaced, then queues the copy.</summary>
     async Task Transfer(Route route, IReadOnlyList<string> sources, string to)
@@ -1290,7 +1444,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
 
     // The list of drives is no folder; the buttons are off there, and this holds for anything that slips past them.
-    Task Upload(string[] files) => Phone.Dir == Folders.Drives ? Task.CompletedTask : Transfer(AdbSide.PushRoute(Serial), files, Phone.Dir);
+    Task Upload(string[] files) => Phone.Dir == Folders.Drives ? Task.CompletedTask : Transfer(Drive.Push(), files, Phone.Dir);
 
     async Task PickFiles()
     {
@@ -1308,7 +1462,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         var chosen = Phone.ChosenPaths;
         var d = new OpenFolderDialog { Title = L.T("Download to") };
-        if (d.ShowDialog(this) == true) await Transfer(AdbSide.PullRoute(Serial), chosen, d.FolderName);
+        if (d.ShowDialog(this) == true) await Transfer(Drive.Pull(), chosen, d.FolderName);
     }
 
     // ---- From Home ----
@@ -1488,20 +1642,20 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (n == null) return;
         NotWhileCopying();
         if (!Adb.ValidName(n)) throw new IOException(L.T("That name is not allowed."));
-        await Adb.Quick(Serial, "mkdir " + Adb.Q(Adb.Join(dir, n)), Token);
+        await Drive.MakeFolder(dir, n, Token);
         await Phone.Go(dir, select: n);
     }
 
     async Task RenameChosen()
     {
-        if (Serial == null || Phone.Chosen is not [var x]) return;
+        if (Drive == null || Phone.Chosen is not [var x]) return;
         var dir = Phone.Dir;
         if (Adb.Protected(dir)) throw new IOException(L.T("Items in this folder cannot be renamed here."));
         var n = Dialog.AskName(this, L.T("Rename"), x.Name, L.T("Rename"));
         if (n == null || n == x.Name) return;
         NotWhileCopying();
         if (!Adb.ValidName(n)) throw new IOException(L.T("That name is not allowed."));
-        await Adb.Quick(Serial, Adb.RenameCommand(dir, x.Name, n), Token);
+        await Drive.Rename(dir, x.Name, n, Token);
         await Phone.Go(dir, select: n);
     }
 
@@ -1509,7 +1663,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         var chosen = Phone.Chosen;
         var dir = Phone.Dir;
-        if (Serial == null || chosen.Count == 0) return;
+        if (Drive == null || chosen.Count == 0) return;
         if (Adb.Protected(dir)) throw new IOException(L.T("Items in this folder cannot be deleted here."));
         if (!Dialog.Confirm(this, L.N(chosen.Count, "Delete 1 item from the device?", "Delete {0} items from the device?"), L.T("This can’t be undone.") + "\n\n" + Names([.. chosen.Select(x => x.Name)]), L.T("Delete"))) return;
         NotWhileCopying();
@@ -1518,7 +1672,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             for (int i = 0; i < chosen.Count; i++)
             {
                 ShowWork(true, L.T("Deleting {0}", chosen[i].Name), L.T("{0} of {1}", i + 1, chosen.Count), (double)i / chosen.Count);
-                await Adb.Shell(Serial, "rm -rf " + Adb.Q(Adb.Join(dir, chosen[i].Name)), Token);
+                await Drive.Delete(Adb.Join(dir, chosen[i].Name), Token);
             }
         }
         catch

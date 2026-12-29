@@ -2,13 +2,14 @@
 
 [← Back to the README](README.md)
 
-A Windows app for managing an Android device over USB or Wi-Fi: files, apps, cleanup, screen and device details. It works through adb, Google's tool for Android devices. It can also open SD cards and USB drives plugged into the device.
+A Windows app for managing an Android device over USB or Wi-Fi: files, apps, cleanup, screen and device details. It works through adb, Google's tool for Android devices. Files can also be copied without USB debugging, using the phone's File transfer mode. It can also open SD cards and USB drives plugged into the device.
 
 ## Features
 
 ### Files
 
 - The PC and the device side by side. Copy with a button or by dragging, also from Explorer.
+- Resize the Name, Size and Modified columns by dragging the line between their titles. The widths are remembered.
 - Internal storage, SD cards and USB drives, each with its free space.
 - Copies run in the background, one after another, with speed and time left. You can cancel one, remove waiting ones and retry failed ones.
 - If files already exist, choose to replace all, replace only changed ones, or skip. A file counts as changed when the source is newer, or has the same date and a different size. A newer file at the destination is kept.
@@ -18,6 +19,10 @@ A Windows app for managing an Android device over USB or Wi-Fi: files, apps, cle
 - One-click buttons and short descriptions for Android's standard folders.
 - Picture thumbnails in both panes. Right-click to turn them off.
 - The PC side also opens USB drives, mapped drives and network folders such as `\\server\share` (**More**, then **Open network folder**).
+
+### Without USB debugging
+
+A phone on USB with **File transfer** selected shows up on the Files page. You can browse, copy both ways, make folders, rename and delete. Apps, Optimize, Screen and Logs need USB debugging, and so do thumbnails, search and folder sizes. The copy runs over USB only, one file at a time. The phone answers one request at a time, so browsing it or adding another copy waits until the current file is done. When a file is replaced, the old one stays until the new copy is complete.
 
 ### Apps
 
@@ -77,7 +82,7 @@ What goes over the network:
 
 In `%LOCALAPPDATA%\QuackDroid` it keeps:
 
-- `settings.json`: window, theme, language, update choices, last folders, pinned folders, the repositories under My apps, capture choices, the keep-awake and thumbnail switches, hidden folder buttons, the last page and menu state, the folder for captures, where the last one was saved, and the addresses of the last five network devices
+- `settings.json`: window, theme, language, update choices, last folders, pinned folders, the repositories under My apps, capture choices, the keep-awake and thumbnail switches, hidden folder buttons, the last page and menu state, column widths, the folder for captures, where the last one was saved, and the addresses of the last five network devices
 - `errors.log`: unexpected errors only, which can include file and device names. It is never sent anywhere; read it before you share it
 - `update`: a new version that waits for the app to close. The version it replaced stays next to the exe as `.old` until a later start
 - `Languages`: only if you put a translation there yourself
@@ -93,7 +98,7 @@ Thumbnails of pictures on the device, a screenshot on its way to your folder, an
 - [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) (adb). If it is missing, the app offers to install it with winget. It looks in the Android SDK folder, then in a `platform-tools` folder next to the app, then where winget puts it, then in PATH.
 - [scrcpy](https://github.com/Genymobile/scrcpy/releases/latest), only for the live screen and for recordings with sound and a frame rate choice. It is a separate free program (Apache-2.0) and is not included. The app looks in a `scrcpy` folder (or the unzipped `scrcpy-win64-…` folder) next to the app, then in PATH (the app can run `winget install Genymobile.scrcpy` for you). Its window stays open when you close QuackDroid.
 - Android 7 or later on the device
-- USB debugging or Wireless debugging turned on in the device's Developer options
+- USB debugging or Wireless debugging turned on in the device's Developer options, except for copying files over File transfer
 
 ## What has been tested
 
@@ -103,6 +108,7 @@ Thumbnails of pictures on the device, a screenshot on its way to your folder, an
 - The TV remote was tried on an Android TV emulator, not yet on a real TV.
 - Optimize: removing and restoring apps on emulators with Android 7 and 16, ad blocking on TV emulators with Android 9 and 16, clearing caches on an emulator with Android 16. Optimize has not been used on a real device yet, and most brand lists have not been tried on a phone of that brand.
 - Keeping the device awake: emulators only.
+- Without USB debugging: copying, replacing, renaming and deleting were tried on a Retroid Pocket 6 (Android 13), with USB debugging on but ADB hidden from the app. Writing to its SD card worked, and so did pulling the cable during an upload, a download and a replace, then finishing with Retry. Once, Windows did not list the device again after replugging; choosing No data transfer and then File transfer on the device brought it back. Locked screens, a second phone and other devices' behaviour were only simulated. With USB debugging off, copying, replacing and renaming were tried on both its internal storage and its SD card.
 - Network folders: copying was tried; signing in to a protected share was not.
 - Windows high contrast: checked on the Files page only. Narrator: not tested yet.
 - The app is not code signed, so Windows SmartScreen warns the first time you run it.

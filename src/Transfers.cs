@@ -28,6 +28,10 @@ record Route(ISide From, ISide To, Func<string, string, CancellationToken, Task>
 {
     /// <summary>The same copy over a second connection to the same device: the USB one and the other, or null when there is only one.</summary>
     public Func<CancellationToken, Task<(Func<string, string, CancellationToken, Task> Usb, Func<string, string, CancellationToken, Task> Wifi)?>> Links { get; init; }
+    /// <summary>A copy that says itself how far it is, used instead of looking at the target: an MTP upload, which keeps the device busy.</summary>
+    public Func<string, string, Action<long>, CancellationToken, Task> Reporting { get; init; }
+    /// <summary>The MTP device the job is for; Serial is for adb.</summary>
+    public string Device { get; init; }
 }
 
 record FileItem(string From, string To, long Size);
@@ -50,7 +54,8 @@ class Plan
     public bool ChangedOnly;
 
     // Two seconds of slack: SD cards store times that coarsely.
-    public static bool Older(Node a, Node b) => a.Time + 2 < b.Time;
+    // An unknown date (0) is neither older nor newer.
+    public static bool Older(Node a, Node b) => a.Time != 0 && a.Time + 2 < b.Time;
     public static bool Differs(Node source, Node there) => Older(there, source) || source.Size != there.Size && !Older(source, there);
 
     public bool Replaces(string to) => Overwrite && (!ChangedOnly || Changed.Contains(to));
@@ -86,6 +91,7 @@ class Plan
         var names = sources.Select(route.From.NameOf).ToList();
         if (names.Contains("")) throw new IOException(L.T("A whole drive cannot be copied. Open it and pick folders."));
         bool Allowed(string name) => !route.ToWindows || ValidOnWindows(name);
+        foreach (var side in new[] { route.From, route.To }.OfType<MtpSide>()) await side.Relist(ct);
         // Several at once: with a device on one end, each item is a program to start.
         var trees = new ((List<Node> Nodes, List<string> Errors) From, List<Node> To)[sources.Count];
         await Parallel.ForEachAsync(Enumerable.Range(0, sources.Count).Where(i => Allowed(names[i])), new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct },
@@ -512,11 +518,12 @@ class TransferQueue(int pollMs = 1000, long bigAt = 1 << 20, int settleMs = 3000
 
     async Task Watch(Route route, Func<string, string, CancellationToken, Task> send, FileItem f, string temp, Action<long> report, CancellationToken ct)
     {
-        var copy = send(f.From, temp, ct);
+        long written = 0;
+        var copy = route.Reporting is { } reporting ? reporting(f.From, temp, n => Interlocked.Exchange(ref written, n), ct) : send(f.From, temp, ct);
         long seen = 0; // a missed poll keeps the last value
         while (await Task.WhenAny(copy, Task.Delay(pollMs)) != copy)
         {
-            try { seen = Math.Min((await route.To.Stat(temp, ct))?.Size ?? 0, f.Size); }
+            try { seen = Math.Min(route.Reporting != null ? Interlocked.Read(ref written) : (await route.To.Stat(temp, ct))?.Size ?? 0, f.Size); }
             catch { } // a missed poll must not fail the copy; awaiting it below reports cancel and errors
             report(seen);
         }

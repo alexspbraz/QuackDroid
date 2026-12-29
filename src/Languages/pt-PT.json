@@ -621,5 +621,21 @@
   "No answer from the device. It will undo the DNS change within a minute.": "O dispositivo não respondeu. Vai repor o DNS dentro de um minuto.",
   "Turning ad blocking off won’t bring it back.": "Desligar o bloqueio de anúncios não o repõe.",
   "Voice assistant": "Assistente de voz",
-  "Support from the maker": "Apoio do fabricante"
+  "Support from the maker": "Apoio do fabricante",
+  "The device would not rename “{0}”.": "O dispositivo não mudou o nome de “{0}”.",
+  "The device would not delete this.": "O dispositivo não eliminou este item.",
+  "The file changed while it was copied.": "O ficheiro mudou enquanto era copiado.",
+  "The device took only part of the file.": "O dispositivo recebeu apenas parte do ficheiro.",
+  "The new copy did not arrive whole. The old file was kept.": "A cópia nova não chegou inteira. O ficheiro antigo foi mantido.",
+  "The old file is kept as “{0}”.": "O ficheiro antigo ficou guardado como “{0}”.",
+  "The copy is not whole.": "A cópia não está completa.",
+  "Unlock the device": "Desbloqueie o dispositivo",
+  "It is now named “{0}”.": "Agora chama-se “{0}”.",
+  "USB (file transfer)": "USB (transferência de ficheiros)",
+  "Without USB debugging: unlock the phone and choose “File transfer”.": "Sem depuração USB: desbloqueie o telemóvel e escolha “Transferência de ficheiros”.",
+  "Then choose “File transfer” again, or plug it in again.": "Depois escolha de novo “Transferência de ficheiros”, ou volte a ligar o cabo.",
+  "This needs USB debugging": "Isto precisa da depuração USB",
+  "Turn on USB debugging in Developer options.": "Ative a depuração USB nas opções de programador.",
+  "Waiting for the copy": "À espera da cópia",
+  "The device was disconnected.": "O dispositivo foi desligado."
 }

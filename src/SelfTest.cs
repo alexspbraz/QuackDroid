@@ -1,8 +1,8 @@
-namespace QuackDroid;
+﻿namespace QuackDroid;
 
 /// <summary>"--selftest [log]" checks the logic and touches no device.
 /// "--selftest log --device SERIAL" also writes, reads and removes a temp folder on each storage of that device.</summary>
-static class SelfTest
+static partial class SelfTest
 {
     public static async Task<int> Run(string[] args, string pages)
     {
@@ -19,8 +19,11 @@ static class SelfTest
             await Blocking(); lines.Add("ad blocking ok");
 #endif
             await Transfers(); lines.Add("transfer engine ok (between two PC folders)");
+            await MtpSides(); await MtpCopies(); await MtpDangers(); MtpList(); await MtpStall(); await MtpFaults(); MtpFallback(); await MtpPage(); lines.Add("MTP paths, replace and copying ok");
             var i = Array.IndexOf(args, "--device");
             if (i >= 0) await RoundTrip(args[i + 1], lines.Add);
+            if (args.Contains("--mtp-write")) await MtpRoundTrip(lines.Add, Array.IndexOf(args, "--mtp-write") is var w && w + 1 < args.Length && args[w + 1].StartsWith('/') ? args[w + 1] : "/sdcard");
+            if (Array.IndexOf(args, "--mtp") is var m && m >= 0) await Task.Run(() => MtpListing(args[m + 1], lines.Add));
             lines.Add("PASS");
         }
         catch (Exception ex) { lines.Add("FAIL " + ex.Message); }
@@ -34,7 +37,9 @@ static class SelfTest
         try
         {
             ((App)System.Windows.Application.Current).ApplyTheme("Dark", "Green");
-            foreach (var window in new System.Windows.Window[] { new MainWindow(), new ConnectDialog(null), new SearchWindow(null, "x", null), new RemoteWindow() })
+            var main = new MainWindow();
+            Is(main.PanesWork(new("mtp:x", "device", "Phone")), "the panes work on a File transfer phone");
+            foreach (var window in new System.Windows.Window[] { main, new ConnectDialog(null), new SearchWindow(null, "x", null), new RemoteWindow() })
             {
                 var content = (System.Windows.UIElement)window.Content;
                 content.Measure(new(1044, 481));
@@ -177,10 +182,30 @@ static class SelfTest
     }
 #endif
 
+    /// <summary>Read only: how long one folder takes to list. The path is "internal/..." or "removable/...".</summary>
+    static void MtpListing(string path, Action<string> say)
+    {
+        using var store = Mtp.Open(Mtp.Devices() is [var device, ..] ? device.Id : throw new Exception("no MTP device"));
+        var parts = path.Split('/');
+        var storages = store.Children(IMtpStore.Root);
+        var id = storages.FirstOrDefault(x => store.Space(x.Id).Fixed == (parts[0] == "internal"))?.Id ?? throw new Exception($"mtp: {storages.Count} storages, none {parts[0]}");
+        foreach (var name in parts.Skip(1))
+        {
+            var children = store.Children(id);
+            id = children.FirstOrDefault(x => x.Name == name)?.Id ?? throw new Exception($"mtp: no {name} among {string.Join(", ", children.Select(x => x.Name).Take(30))}");
+        }
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var count = store.Children(id).Count;
+        say($"mtp: {count} items in {clock.Elapsed.TotalSeconds:F2} s");
+    }
+
     static void Is(bool ok, string what) { if (!ok) throw new Exception(what); }
 
     static void Checks()
     {
+        Is(Mtp.UsbSerial(@"USB\VID_18D1&PID_4EE2&MI_00\8&1D2&0&0000", @"USB\VID_18D1&PID_4EE2\ABC123") == "ABC123"
+            && Mtp.UsbSerial(@"USB\VID_18D1&PID_4EE1\ABC123", @"USB\ROOT_HUB30\4&1&0") == "ABC123", "USB serial of an MTP device");
+        Is(Mtp.UsbSerial(@"USB\VID_18D1&PID_4EE1\6&2A1&0&3", @"USB\ROOT_HUB30\4&1&0") == null, "no serial from a made-up id");
         Is(Adb.Q("a'b & c") == "'a'\\''b & c'", "quoting");
         Is(Adb.IsApk(@"C:\a b.APK") && !Adb.IsApk("a.apk.exe") && !Adb.IsApk("a.apks"), "apk names");
         Is(Adb.Parent("/storage/X/a") == "/storage/X" && Adb.Parent("/sdcard") == "/", "parent");
@@ -768,6 +793,8 @@ static class SelfTest
             File.WriteAllText(file, "{\"Left\":1e999,\"Theme\":null,\"Page\":null,\"Accent\":null,\"Favourites\":[null,{\"Path\":null},{\"Path\":\"/sdcard/a\",\"OnDevice\":true}],\"MyApps\":[null,\"C:\\\\a.apk\",\"me/app\"]}");
             Settings.Load(file).Save(file);
             Is(Settings.Load(file) is { Left: 0, Favourites: [{ Name: "a" }], MyApps: ["me/app"] } && !File.Exists(file + ".new"), "hostile settings can be saved again");
+            new Settings { PcColumns = new() { ["Name"] = 200, ["Modified"] = -5 } }.Save(file);
+            Is(Settings.Load(file).PcColumns is { Count: 1 } w && w["Name"] == 200, "column widths");
 
             // Retry holds what did not arrive; cancelling one job leaves the next one to run.
             var again = Directory.CreateDirectory(Path.Combine(root, "again")).FullName;

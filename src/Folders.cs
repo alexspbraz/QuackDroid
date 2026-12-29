@@ -15,6 +15,8 @@ static class Folders
         [(L.T("Downloads"), Adb.Join(root, "Download")), (L.T("Camera"), Adb.Join(root, "DCIM")), (L.T("Pictures"), Adb.Join(root, "Pictures")),
          (L.T("Videos"), Adb.Join(root, "Movies")), (L.T("Music"), Adb.Join(root, "Music")), (L.T("Documents"), Adb.Join(root, "Documents"))];
 
+    public static IEnumerable<string> CommonPaths(IEnumerable<Place> places) => places.SelectMany(p => Common(p.Path)).Select(x => x.Path);
+
     /// <summary>Prints the common folders that exist, on every storage.</summary>
     public static string ExistingCommand(IEnumerable<Place> places) =>
         $"for d in {string.Join(' ', places.SelectMany(p => Common(p.Path)).Select(x => Adb.Q(x.Path)))}; do [ -d \"$d\" ] && echo \"$d\"; done; true";

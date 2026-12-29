@@ -12,12 +12,16 @@ namespace QuackDroid;
 record Entry(string Name, bool IsDir, long Size, DateTime Modified, bool Sized = false);
 
 /// <param name="Twin">Another device of the same model is connected.</param>
-record Device(string Serial, string State, string Model, bool Twin = false)
+/// <param name="UsbSerial">Of an MTP device, when it has one.</param>
+/// <param name="NotAllowed">adb sees it too, and waits for the permission on the device.</param>
+record Device(string Serial, string State, string Model, bool Twin = false, string UsbSerial = null, bool NotAllowed = false)
 {
+    /// <summary>Reached as "File transfer" only; Serial is then "mtp:" and the id Windows knows it by.</summary>
+    public bool Mtp => Serial.StartsWith("mtp:");
     public bool Ready => State == "device";
     /// <summary>Over the network (an address, or the name adb found it by) rather than a cable.</summary>
-    public bool Wireless => Serial.Contains(':') || Serial.Contains("._adb");
-    public string Link => Wireless ? L.T("Network") : "USB";
+    public bool Wireless => !Mtp && (Serial.Contains(':') || Serial.Contains("._adb"));
+    public string Link => Wireless ? L.T("Network") : Mtp ? L.T("USB (file transfer)") : "USB";
     public string Glyph => Wireless ? "\uE701" : "\uE88E";
     /// <summary>Nothing but Twin differs, which only says that another device came or went.</summary>
     public bool Same(Device other) => other != null && this == other with { Twin = Twin };
@@ -47,7 +51,11 @@ static class Adb
 
     /// <summary>Fills in Exe. Off the window's thread: PATH can name a lost network drive.</summary>
     // The SDK copy first: an older adb earlier in PATH must not win.
-    public static string Find() => Exe = new[]
+    public static string Find() => Exe =
+#if DEBUG
+        UiTest.NoAdb ? null :
+#endif
+        new[]
         {
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Android\Sdk\platform-tools"),
             Path.Combine(AppContext.BaseDirectory, "platform-tools"),

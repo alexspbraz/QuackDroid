@@ -26,6 +26,9 @@ public partial class Dialog : Window
     /// <param name="loses">Yes can cost data or work, so its button is red.</param>
     public static bool Confirm(Window owner, string title, string body, string yes, bool loses = true)
     {
+        #if DEBUG
+        if (UiTest.Running) { UiTest.Asked.Add(title); return true; }
+#endif
         var d = Warning(owner, title, body, yes);
         if (!loses) d.Yes.Style = (Style)d.FindResource("Primary");
         return d.ShowDialog() == true;
@@ -34,6 +37,9 @@ public partial class Dialog : Window
     /// <summary>What to do with files that exist; null to copy nothing.</summary>
     internal static Replace? AskReplace(Window owner, string title, string body)
     {
+        #if DEBUG
+        if (UiTest.Running) { UiTest.Asked.Add(title); return UiTest.Replacing; }
+#endif
         var d = Warning(owner, title, body, L.T("Replace all"));
         d.Skip.Visibility = d.Newer.Visibility = Visibility.Visible;
         return d.ShowDialog() == true ? d.choice : null;
@@ -61,6 +67,9 @@ public partial class Dialog : Window
     /// <summary>Asks for a file or folder name; null when cancelled.</summary>
     public static string AskName(Window owner, string title, string value, string yes)
     {
+        #if DEBUG
+        if (UiTest.Running) { UiTest.Asked.Add(title); return UiTest.Name; }
+#endif
         var d = new Dialog(owner, title, "", yes);
         d.Input.Visibility = Visibility.Visible;
         System.Windows.Automation.AutomationProperties.SetName(d.Input, L.T("Name"));

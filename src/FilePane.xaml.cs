@@ -176,6 +176,8 @@ public partial class FilePane : UserControl
 
         InitializeComponent();
         DataContext = this;
+        foreach (var column in ((GridView)Files.View).Columns)
+            ((System.ComponentModel.INotifyPropertyChanged)column).PropertyChanged += ColumnResized;
         // The side buttons of a mouse.
         PreviewMouseUp += (_, e) =>
         {
@@ -231,6 +233,7 @@ public partial class FilePane : UserControl
         Crumbs.ItemsSource = null;
         Quick.ItemsSource = null;
         Filter.Text = "";
+        FitColumns(null, null);
         ShowCounts(null, null);
     }
 
@@ -467,14 +470,36 @@ public partial class FilePane : UserControl
             if (c.Header is GridViewColumnHeader h) h.Tag = (string)h.CommandParameter != sortBy ? "" : sortDown ? "\uE70D" : "\uE70E";
     }
 
-    // A narrow pane gives the date's room to the names.
+    /// <summary>Widths the user chose, by dragging or double-clicking the edge of a header. The list of drives has its own: it has other columns.</summary>
+    internal Dictionary<string, double> Widths = [];
+    string WidthKey(GridViewColumn c) => (drives ? "Drive" : "") + ((GridViewColumnHeader)c.Header).CommandParameter;
+    double WidthOf(GridViewColumn c, double usual) => Widths.GetValueOrDefault(WidthKey(c), usual);
+    bool drives, fitting;
+
+    void ColumnResized(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (fitting || e.PropertyName != nameof(GridViewColumn.Width)) return;
+        var column = (GridViewColumn)sender;
+        // A double-click asks for NaN, which fits the rows on screen now: the number is what to keep.
+        if (double.IsNaN(column.Width)) { Files.UpdateLayout(); column.Width = column.ActualWidth; return; }
+        // Names stop filling from here on. A header edge that stays put under the mouse makes its column run away.
+        Widths.TryAdd(WidthKey(NameColumn), NameColumn.ActualWidth);
+        // Narrower than this, the edge is hard to get hold of again.
+        Widths[WidthKey(column)] = column.Width < 60 ? 60 : column.Width;
+        FitColumns(null, null);
+    }
+
+    // A narrow pane gives the date's room to the names. The names take what is left, until the user sizes a column.
     void FitColumns(object sender, SizeChangedEventArgs e)
     {
         // Drives have no date, and "931.5 GB free" is longer than any size.
-        var drives = Files.ItemsSource is ListCollectionView view && view.SourceCollection.Cast<Row>().FirstOrDefault()?.Drive == true;
-        SizeColumn.Width = drives ? 140 : 96;
-        ModifiedColumn.Width = drives || Files.ActualWidth < 440 ? 0 : 140;
-        NameColumn.Width = Math.Max(120, Files.ActualWidth - SizeColumn.Width - ModifiedColumn.Width - SystemParameters.VerticalScrollBarWidth - 8);
+        drives = Files.ItemsSource is ListCollectionView view && view.SourceCollection.Cast<Row>().FirstOrDefault()?.Drive == true;
+        fitting = true;
+        SizeColumn.Width = WidthOf(SizeColumn, drives ? 140 : 96);
+        ModifiedColumn.Width = drives || Files.ActualWidth < 440 ? 0 : WidthOf(ModifiedColumn, 140);
+        NameColumn.Width = Widths.TryGetValue(WidthKey(NameColumn), out var name) ? name
+            : Math.Max(120, Files.ActualWidth - SizeColumn.Width - ModifiedColumn.Width - SystemParameters.VerticalScrollBarWidth - 8);
+        fitting = false;
     }
 
     // ---- Dragging ----
