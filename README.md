@@ -21,7 +21,7 @@ Manage files and apps, capture the screen and control a TV, over USB or Wi-Fi.
 
 | | |
 |---|---|
-| 📁 **Files** | Your PC and device side by side. Drag to copy, with speed and time left |
+| 📁 **Files** | Your PC and device side by side. Drag to copy, with speed and time left. Copying also works without USB debugging |
 | ⚡ **Faster copies** | Connect by USB and Wi-Fi together to copy several big files about 1.5 times as fast |
 | 📦 **Apps** | Install and uninstall apps, save their APK files and install apps published on GitHub |
 | 🧹 **Optimize** | Remove preinstalled apps, block ads and speed up animations |
