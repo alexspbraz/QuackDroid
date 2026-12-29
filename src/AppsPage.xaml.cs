@@ -154,8 +154,8 @@ public partial class AppsPage : UserControl
             Directory.CreateDirectory(folder);
             var title = L.T("Downloading {0}…", own.Title);
             Downloaded(title, 0, 0);
-            await MyApps.Download(release, apk, folder, ct, (done, size) => Downloaded(title, done, size));
-            await Install(Path.Combine(folder, apk.Name), $"github.com/{release.Repo} {release.Tag}");
+            await MyApps.Download(apk, folder, ct, (done, size) => Downloaded(title, done, size));
+            await Install(Path.Combine(folder, apk.Name), $"github.com/{release.Repo} {release.Tag}" + (apk.Digest == null ? "\n" + L.T("GitHub gave no checksum for this file.") : ""));
         }
         // A time limit also ends as "cancelled", which only the user can do.
         catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException && !ct.IsCancellationRequested) { throw new IOException(L.T("Could not reach GitHub.")); }
@@ -303,14 +303,17 @@ public partial class AppsPage : UserControl
         if (!Dialog.Confirm(Window.GetWindow(this), chosen.Count == 1 ? L.T("Uninstall this app?") : L.T("Uninstall {0} apps?", chosen.Count),
             names + "\n\n" + L.T("The app’s data, including saves and settings, is deleted with it."), L.T("Uninstall"))) return;
         Changed();
+        List<string> failed = [];
         for (var i = 0; i < chosen.Count; i++)
         {
             // Between apps only: one removal cannot be taken back halfway.
             ct.ThrowIfCancellationRequested();
             var which = chosen.Count > 1 ? L.T("{0} of {1}", i + 1, chosen.Count) + " \u00B7 " : "";
             Step(L.T("Uninstalling {0}", chosen[i].Title), which + L.T("The device is removing it."), (double)i / chosen.Count);
-            await Apps.Uninstall(serial, chosen[i].Package, default);
+            try { await Apps.Uninstall(serial, chosen[i].Package, default); }
+            catch (IOException ex) { failed.Add(ex.Message); }
         }
+        if (failed.Count > 0) throw new IOException(string.Join("\n", failed));
         Said(chosen.Count == 1 ? L.T("Uninstalled {0}", chosen[0].Title) : L.T("Uninstalled {0} apps", chosen.Count));
     }
 

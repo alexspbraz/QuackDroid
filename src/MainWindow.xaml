@@ -128,6 +128,8 @@
     <ContextMenu x:Key="PcMenu">
       <MenuItem Header="{local:T 'Open'}" Command="{Binding PcPane.Open}" InputGestureText="Enter" />
       <MenuItem Header="{local:T 'Copy to device'}" Command="{Binding CopyToDevice}" />
+      <MenuItem Header="{local:T 'Copy'}" Command="{Binding PcCopy}" InputGestureText="Ctrl+C" />
+      <MenuItem Header="{local:T 'Paste'}" Command="{Binding PcPaste}" InputGestureText="Ctrl+V" />
       <MenuItem Header="{local:T 'Install on device'}" Command="{Binding Install}" />
       <Separator />
       <MenuItem Header="{local:T 'Copy path'}" Command="{Binding PcPane.CopyPath}" />
@@ -137,16 +139,26 @@
       <MenuItem Header="{local:T 'New folder'}" Command="{Binding PcNewFolder}" InputGestureText="Ctrl+Shift+N" />
       <MenuItem Header="{local:T 'Rename'}" Command="{Binding PcRename}" InputGestureText="F2" />
       <MenuItem Header="{local:T 'Delete'}" Command="{Binding PcDelete}" InputGestureText="Del" />
+      <MenuItem Header="{local:T 'Select unfinished copies'}" Command="{Binding PcPane.Unfinished}" />
+      <Separator />
+      <MenuItem Header="{local:T 'Sort by'}">
+        <MenuItem Header="{local:T 'Name'}" Command="{Binding PcPane.Sort}" CommandParameter="Name" />
+        <MenuItem Header="{local:T 'Size'}" Command="{Binding PcPane.Sort}" CommandParameter="Size" />
+        <MenuItem Header="{local:T 'Modified'}" Command="{Binding PcPane.Sort}" CommandParameter="Modified" />
+      </MenuItem>
       <Separator />
       <MenuItem Header="{local:T 'Show thumbnails'}" Command="{Binding ToggleThumbnails}" IsChecked="{Binding ThumbnailsOn, Mode=OneWay}" />
     </ContextMenu>
     <ContextMenu x:Key="PhoneMenu">
       <MenuItem Header="{local:T 'Open'}" Command="{Binding PhonePane.Open}" InputGestureText="Enter" />
       <MenuItem Header="{local:T 'Copy to PC'}" Command="{Binding CopyToPc}" />
-      <MenuItem Header="{local:T 'Download to another folder'}" Command="{Binding Download}" InputGestureText="Ctrl+D" />
+      <MenuItem Header="{local:T 'Cut'}" Command="{Binding PhoneCut}" InputGestureText="Ctrl+X" />
+      <MenuItem Header="{local:T 'Copy'}" Command="{Binding PhoneCopy}" InputGestureText="Ctrl+C" />
+      <MenuItem Header="{local:T 'Paste'}" Command="{Binding PhonePaste}" InputGestureText="Ctrl+V" />
+      <MenuItem Header="{local:T 'Copy to another folder'}" Command="{Binding Download}" InputGestureText="Ctrl+D" />
       <Separator />
-      <MenuItem Header="{local:T 'Upload files'}" Command="{Binding UploadFiles}" InputGestureText="Ctrl+U" />
-      <MenuItem Header="{local:T 'Upload folder'}" Command="{Binding UploadFolder}" />
+      <MenuItem Header="{local:T 'Copy files from this PC'}" Command="{Binding UploadFiles}" InputGestureText="Ctrl+U" />
+      <MenuItem Header="{local:T 'Copy a folder from this PC'}" Command="{Binding UploadFolder}" />
       <MenuItem Header="{local:T 'New folder'}" Command="{Binding NewFolder}" InputGestureText="Ctrl+Shift+N" />
       <Separator />
       <MenuItem Header="{local:T 'Copy path'}" Command="{Binding PhonePane.CopyPath}" />
@@ -155,6 +167,13 @@
       <MenuItem Header="{local:T 'Pin this folder'}" Command="{Binding PhonePin}" />
       <MenuItem Header="{local:T 'Rename'}" Command="{Binding Rename}" InputGestureText="F2" />
       <MenuItem Header="{local:T 'Delete'}" Command="{Binding Delete}" InputGestureText="Del" />
+      <MenuItem Header="{local:T 'Select unfinished copies'}" Command="{Binding PhonePane.Unfinished}" />
+      <Separator />
+      <MenuItem Header="{local:T 'Sort by'}">
+        <MenuItem Header="{local:T 'Name'}" Command="{Binding PhonePane.Sort}" CommandParameter="Name" />
+        <MenuItem Header="{local:T 'Size'}" Command="{Binding PhonePane.Sort}" CommandParameter="Size" />
+        <MenuItem Header="{local:T 'Modified'}" Command="{Binding PhonePane.Sort}" CommandParameter="Modified" />
+      </MenuItem>
       <Separator />
       <MenuItem Header="{local:T 'Show thumbnails'}" Command="{Binding ToggleThumbnails}" IsChecked="{Binding ThumbnailsOn, Mode=OneWay}" />
     </ContextMenu>
@@ -171,7 +190,7 @@
         <RadioButton x:Name="NavApps" Style="{StaticResource Nav}" Tag="&#xE71D;" Content="{local:T 'Apps'}" Checked="NavChecked" />
         <RadioButton x:Name="NavOptimize" Style="{StaticResource Nav}" Tag="&#xE9F5;" Content="{local:T 'Optimize'}" Checked="NavChecked" />
         <RadioButton x:Name="NavScreen" Style="{StaticResource Nav}" Tag="&#xE722;" Content="{local:T 'Screen'}" Checked="NavChecked" />
-        <RadioButton x:Name="NavLogs" Style="{StaticResource Nav}" Tag="&#xE9D9;" Content="{local:T 'Logs'}" Checked="NavChecked" />
+        <RadioButton x:Name="NavLogs" Visibility="Collapsed" Style="{StaticResource Nav}" Tag="&#xE9D9;" Content="{local:T 'Logs'}" Checked="NavChecked" />
         <RadioButton x:Name="NavDevice" Style="{StaticResource Nav}" Tag="&#xE946;" Content="{local:T 'Device'}" Checked="NavChecked" />
       </StackPanel>
       <Button x:Name="RailButton" DockPanel.Dock="Bottom" Style="{StaticResource Tool}" Click="RailClicked" />
@@ -208,7 +227,7 @@
             <DockPanel Margin="18,20" HorizontalAlignment="Center" VerticalAlignment="Center">
               <!-- Files and APKs let go here are sent without opening any folder. -->
               <Grid DockPanel.Dock="Right" Width="250" Margin="12,0,6,12" AllowDrop="True" Background="Transparent" DragEnter="DragSend" DragOver="DragSend" DragLeave="DragApkLeft" Drop="DropSend">
-                <Rectangle Stroke="{DynamicResource Ink}" StrokeThickness="2" StrokeDashArray="4 3" RadiusX="12" RadiusY="12" />
+                <Rectangle x:Name="DropZone" Stroke="{DynamicResource Ink}" StrokeThickness="2" StrokeDashArray="4 3" RadiusX="12" RadiusY="12" />
                 <StackPanel VerticalAlignment="Center" Margin="18">
                   <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="34" Foreground="{DynamicResource Ink}" HorizontalAlignment="Center" />
                   <TextBlock Text="{local:T 'Drop files here'}" FontFamily="{StaticResource Din}" FontSize="18" TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,8" />
@@ -294,7 +313,7 @@
           <Grid Margin="24,16">
             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="300" /></Grid.ColumnDefinitions>
             <StackPanel Margin="0,0,16,0">
-              <TextBlock Text="{local:T 'Screen capture'}" Style="{StaticResource Title}" />
+              <TextBlock Text="{local:T 'Screen'}" Style="{StaticResource Title}" />
               <TextBlock Text="{local:T 'Wakes the device first.'}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" Margin="0,4,0,12" />
               <Border x:Name="ShotRow" Style="{StaticResource CaptureRow}">
                 <StackPanel>
@@ -409,6 +428,7 @@
                 <DockPanel Margin="0,0,0,12">
                   <Button DockPanel.Dock="Right" x:Name="DisconnectButton" Style="{StaticResource Outlined}" Content="{local:T 'Disconnect'}" Command="{Binding Disconnect}" Margin="8,0,0,0" />
                   <Button DockPanel.Dock="Right" Style="{StaticResource Outlined}" Tag="&#xE8C8;" Content="{local:T 'Copy details'}" Command="{Binding CopyDetails}" />
+                  <Button DockPanel.Dock="Right" Style="{StaticResource Outlined}" Tag="&#xE9D9;" Content="{local:T 'Logs'}" Click="LogsClicked" Margin="0,0,8,0" />
                   <TextBlock x:Name="DeviceName" Style="{StaticResource Title}" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
                 <Border Style="{StaticResource CaptureRow}" Padding="16,4">

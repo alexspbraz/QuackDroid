@@ -31,6 +31,7 @@ static class UiTest
             void Say(string line) => File.AppendAllText(log, line + "\n");
             try
             {
+                if (real == null && !NoAdb) await MainWindow.ClipboardAndOpen(Say);
                 if (real == null) await MainWindow.Scenarios(Say);
                 else await MainWindow.RealPhone(Say, real);
                 Say("PASS");

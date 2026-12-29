@@ -15,8 +15,9 @@ public partial class ConnectDialog : Window
         public string Spoken => L.T("Connect") + " " + Value;
     }
 
-    public ConnectDialog(Window owner, IReadOnlyList<string> known = null)
+    public ConnectDialog(Window owner, IReadOnlyList<string> known = null, Action<string> forget = null)
     {
+        this.forget = forget;
         InitializeComponent();
         Owner = owner;
         Closed += (_, _) => StopScanning();
@@ -25,6 +26,15 @@ public partial class ConnectDialog : Window
         (Known.Items.Count > 0 ? TabKnown : TabQr).IsChecked = true;
         // Only once it is on screen: showing a code starts asking adb.
         Loaded += (_, _) => ShowTab();
+    }
+
+    readonly Action<string> forget;
+
+    void ForgetClicked(object sender, RoutedEventArgs e)
+    {
+        var address = (string)((Button)sender).CommandParameter;
+        forget?.Invoke(address);
+        Known.ItemsSource = Known.Items.Cast<Old>().Where(x => x.Key != address).ToList();
     }
 
     /// <summary>The address that was connected to.</summary>

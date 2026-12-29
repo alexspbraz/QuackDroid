@@ -21,10 +21,10 @@ Manage files and apps, capture the screen and control a TV, over USB or Wi-Fi.
 
 | | |
 |---|---|
-| 📁 **Files** | Your PC and device side by side. Drag to copy, with speed and time left. Copying also works without USB debugging |
+| 📁 **Files** | Your PC and device side by side. Drag to copy, with speed and time left. Open files, and copy or move them within the device. Copying also works without USB debugging |
 | ⚡ **Faster copies** | Connect by USB and Wi-Fi together to copy several big files about 1.5 times as fast |
-| 📦 **Apps** | Install and uninstall apps, save their APK files and install apps published on GitHub |
-| 🧹 **Optimize** | Remove preinstalled apps, block ads and speed up animations |
+| 📦 **Apps** | Install (split APKs too) and uninstall apps, save their APK files and install apps published on GitHub |
+| 🧹 **Optimize** | Turn off preinstalled apps, block ads and speed up animations |
 | 🖥️ **Screen** | Take screenshots, record the screen and control the device from the PC with [scrcpy](https://github.com/Genymobile/scrcpy) |
 | 📺 **TV remote** | Control an Android TV with your keyboard. The TV stays awake while the remote is open |
 | 🔍 **Extras** | Device details, live log, file search, pinned folders, light and dark themes |

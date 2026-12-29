@@ -294,6 +294,7 @@ class TransferQueue(int pollMs = 1000, long bigAt = 1 << 20, int settleMs = 3000
                     if (await CleanUp(to, temp) is { } note) lock (gate) left.Add(note);
                     return false;
                 }
+                if (plan.Route.ToWindows && plan.Route.From is not LocalSide) LocalFiles.MarkFromOutside(temp, to.NameOf(f.To));
                 await to.Move(temp, f.To, old != null, token);
                 return true;
             }
@@ -342,15 +343,17 @@ class TransferQueue(int pollMs = 1000, long bigAt = 1 << 20, int settleMs = 3000
             }
             catch (Exception ex) when (!token.IsCancellationRequested)
             {
+                bool many;
                 lock (gate)
                 {
                     flying[lane] = null;
                     if (lane == 0) (usbCopied, usbFailed) = (false, true);
                     total -= f.Size;
                     failed.Add($"{to.NameOf(f.To)}: {ex.Message}");
-                    // A device that went away or a full disk fails everything: stop instead of trying them all.
-                    if (++streak >= 3) throw new IOException(L.T("Several files in a row failed.") + " " + ex.Message);
+                    many = ++streak >= 3;
                 }
+                // A device that went away or a full disk fails everything: stop. Bad files alone must not keep the rest from being copied.
+                if (many && (streak >= 20 || !await Usable(f, token))) throw new IOException(L.T("Several files in a row failed.") + " " + ex.Message);
             }
             lock (gate)
             {
@@ -359,6 +362,20 @@ class TransferQueue(int pollMs = 1000, long bigAt = 1 << 20, int settleMs = 3000
                 else smallDone++;
             }
             return true;
+        }
+
+        // Both ends answer and there is room to go on.
+        async Task<bool> Usable(FileItem f, CancellationToken token)
+        {
+            try
+            {
+                using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+                limit.CancelAfter(15000);
+                return await plan.Route.From.Stat(f.From, limit.Token) != null
+                    && await to.Stat(plan.Target, limit.Token) != null
+                    && !(await to.Free(plan.Target, limit.Token) < 1 << 20);
+            }
+            catch (Exception) when (!token.IsCancellationRequested) { return false; }
         }
 
         // Big files over two connections. USB takes the largest one waiting. Wi-Fi takes the largest one it can finish
@@ -519,12 +536,40 @@ class TransferQueue(int pollMs = 1000, long bigAt = 1 << 20, int settleMs = 3000
     async Task Watch(Route route, Func<string, string, CancellationToken, Task> send, FileItem f, string temp, Action<long> report, CancellationToken ct)
     {
         long written = 0;
-        var copy = route.Reporting is { } reporting ? reporting(f.From, temp, n => Interlocked.Exchange(ref written, n), ct) : send(f.From, temp, ct);
+        using var gone = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var copy = route.Reporting is { } reporting ? reporting(f.From, temp, n => Interlocked.Exchange(ref written, n), ct) : send(f.From, temp, gone.Token);
         long seen = 0; // a missed poll keeps the last value
+        var still = Stopwatch.StartNew();
+        var last = 0L;
         while (await Task.WhenAny(copy, Task.Delay(pollMs)) != copy)
         {
-            try { seen = Math.Min(route.Reporting != null ? Interlocked.Read(ref written) : (await route.To.Stat(temp, ct))?.Size ?? 0, f.Size); }
+            // Nothing new for half a minute and no answer either: the device left without adb noticing.
+            // adb only: an MTP phone answers one request at a time, so the question would wait behind the copy itself.
+            if (route.Reporting == null && route.Serial != null && still.ElapsedMilliseconds > settleMs * 10)
+            {
+                still.Restart();
+                try
+                {
+                    using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    limit.CancelAfter(10000);
+                    await route.From.Stat(f.From, limit.Token);
+                    await route.To.Stat(temp, limit.Token);
+                }
+                catch (Exception) when (!ct.IsCancellationRequested)
+                {
+                    gone.Cancel();
+                    try { await copy; } catch (Exception) { }
+                    throw new IOException(L.T("The device stopped answering."));
+                }
+            }
+            try
+            {
+                using var poll = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                poll.CancelAfter(10000);
+                seen = Math.Min(route.Reporting != null ? Interlocked.Read(ref written) : (await route.To.Stat(temp, poll.Token))?.Size ?? 0, f.Size);
+            }
             catch { } // a missed poll must not fail the copy; awaiting it below reports cancel and errors
+            if (seen != last) { last = seen; still.Restart(); }
             report(seen);
         }
         await copy;

@@ -33,10 +33,12 @@ static class Mirror
 
     /// <summary>Full path of scrcpy.exe, or null: next to the app, from winget, or on PATH.</summary>
     /// <remarks>Off the window's thread: PATH can name a lost network drive.</remarks>
-    public static string Find() => Find(Unzipped(AppContext.BaseDirectory).Concat(new[]
+    public static string Find() => Find(new[]
         {
-                        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WinGet\Links"),
-        })
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WinGet\Links"),
+        }
+        // A copy unzipped beside the app comes after the installed one.
+        .Concat(Unzipped(AppContext.BaseDirectory))
         // Read again from the registry: installed after the app started.
         .Concat(new[] { EnvironmentVariableTarget.Process, EnvironmentVariableTarget.User, EnvironmentVariableTarget.Machine }
             .SelectMany(t => (Environment.GetEnvironmentVariable("PATH", t) ?? "").Split(';'))));

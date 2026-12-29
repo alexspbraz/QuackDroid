@@ -33,8 +33,8 @@ static partial class SelfTest
         public bool NewIdOnRename, OverwritesSilently, IgnoresDates;
         public Action Renamed;
         /// <summary>Milliseconds for each piece sent, and a screen that is locked.</summary>
-        public int Slow;
-        public bool Locked;
+        public int Slow = 0;
+        public bool Locked = false;
         /// <summary>While not set, listing and sending never return, as a phone that stopped answering.</summary>
         public ManualResetEventSlim Hang;
 
@@ -86,7 +86,13 @@ static partial class SelfTest
         MtpItem Show(Thing t) => new(t.Id, t.Name, t.Dir, t.Data.Length + (WrongSize && !t.Dir ? 1 : 0), t.Modified);
         Thing Get(string id) => all.TryGetValue(id, out var t) ? t : throw new IOException("gone");
 
-        public List<MtpItem> Children(string id) => Hang?.Wait(60000) == true && false ? null : Locked && id == IMtpStore.Root ? [] : ++Listed < 0 ? null : Counted(id).Name == FailChildren && FailChildren != null ? throw new IOException("cannot list") : [.. Get(id).Kids.Select(Show)];
+        public List<MtpItem> Children(string id)
+        {
+            Hang?.Wait(60000);
+            if (Locked && id == IMtpStore.Root) return [];
+            Listed++;
+            return Counted(id).Name == FailChildren && FailChildren != null ? throw new IOException("cannot list") : [.. Get(id).Kids.Select(Show)];
+        }
         Thing Counted(string id) { Count(); return Get(id); }
         public MtpItem Item(string id) { Count(); return all.TryGetValue(id, out var t) ? Show(t) : null; }
 

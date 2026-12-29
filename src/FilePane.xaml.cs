@@ -7,6 +7,13 @@ using System.Windows.Threading;
 
 namespace QuackDroid;
 
+class SortCommand(Action<string> sort) : ICommand
+{
+    public event EventHandler CanExecuteChanged { add { } remove { } }
+    public bool CanExecute(object parameter) => true;
+    public void Execute(object parameter) => sort((string)parameter);
+}
+
 class Command(Func<Task> run, Func<bool> can) : ICommand
 {
     public event EventHandler CanExecuteChanged { add => CommandManager.RequerySuggested += value; remove => CommandManager.RequerySuggested -= value; }
@@ -64,7 +71,7 @@ class Row(Entry entry, Func<Task<ImageSource>> load) : System.ComponentModel.INo
     public string Size => Drive ? Entry.Size < 0 ? "" : L.T("{0} free", Format.Size(Entry.Size)) : Entry.IsDir && !Entry.Sized ? "" : Format.Size(Entry.Size);
     public string Modified => Drive ? "" : Entry.Modified.ToString("g");
     /// <summary>What a screen reader says, and the tooltip.</summary>
-    public override string ToString() => Hint.Length > 0 ? $"{Name}, {Hint.Trim()}" : Name;
+    public override string ToString() => (Hint.Length > 0 ? $"{Name}, {Hint.Trim()}" : Name) + (Entry.IsDir && !Drive ? ", " + L.T("folder") : "");
 }
 
 record Crumb(string Label, string Path, bool HasParent) { public override string ToString() => Label; }
@@ -154,6 +161,14 @@ public partial class FilePane : UserControl
     public ICommand Find { get; }
     public ICommand Open { get; }
     public ICommand CopyPath { get; }
+    public ICommand Sort { get; }
+    public ICommand Unfinished { get; }
+
+    /// <summary>What a crash or a pulled cable left behind. Under an hour old it may still be growing.</summary>
+    IEnumerable<Row> Leftovers => Files.Items.Cast<Row>().Where(x => x.Name.StartsWith(".quackadb-", StringComparison.Ordinal)
+        && x.Name.EndsWith(".part", StringComparison.Ordinal) && x.Entry.Modified < DateTime.Now.AddHours(-1));
+    /// <summary>Enter in the filter box when nothing here matches: looks in the folders inside too.</summary>
+    internal Action<string> SearchFor;
 
     public FilePane()
     {
@@ -173,6 +188,15 @@ public partial class FilePane : UserControl
             Clipboard.SetText(Files.SelectedItems.Count == 0 ? Dir : string.Join(Environment.NewLine, ChosenPaths));
             return Task.CompletedTask;
         }, () => Dir.Length > 0 || Files.SelectedItems.Count > 0);
+
+        Sort = new SortCommand(column => { sortDown = sortBy == column && !sortDown; sortBy = column; ShowSort(); });
+        Unfinished = Ui(() =>
+        {
+            var found = Leftovers.ToList();
+            Files.UnselectAll();
+            found.ForEach(x => Files.SelectedItems.Add(x));
+            FocusList();
+        });
 
         InitializeComponent();
         DataContext = this;
@@ -426,6 +450,7 @@ public partial class FilePane : UserControl
         if (e.Key == Key.Escape) Filter.Text = "";
         else if (e.Key is not (Key.Enter or Key.Down)) return;
         e.Handled = true;
+        if (e.Key == Key.Enter && Files.Items.Count == 0 && Filter.Text.Trim() is { Length: > 0 } text) { SearchFor?.Invoke(text); return; }
         if (Files.SelectedItem == null && Files.Items.Count > 0) Files.SelectedIndex = 0;
         FocusList();
     }
@@ -449,7 +474,7 @@ public partial class FilePane : UserControl
         Counts.Text = Files.ItemsSource == null ? "" : chosen.Count == 0 ? Items(Files.Items.Count)
             : L.T("{0} of {1} selected", chosen.Count, Files.Items.Count) + (size > 0 ? ", " + Format.Size(size) : "");
         EmptyText.Visibility = Files.Items.Count == 0 && Files.ItemsSource != null ? Visibility.Visible : Visibility.Collapsed;
-        EmptyText.Text = Filter.Text.Trim().Length > 0 ? L.T("No name here contains “{0}”", Filter.Text.Trim()) : L.T("This folder is empty") + "\n" + EmptyHint;
+        EmptyText.Text = Filter.Text.Trim().Length > 0 ? L.T("No name here contains “{0}”", Filter.Text.Trim()) + "\n" + L.T("Press Enter to search the folders inside.") : L.T("This folder is empty") + "\n" + EmptyHint;
     }
 
     internal static string Items(int n) => L.N(n, "1 item", "{0} items");

@@ -100,7 +100,7 @@ static class MyApps
         catch (Exception ex) when (ex is JsonException or InvalidOperationException) { return null; }
     }
 
-    public static async Task Download(AppRelease release, Apk apk, string folder, CancellationToken ct, Action<long, long> progress = null)
+    public static async Task Download(Apk apk, string folder, CancellationToken ct, Action<long, long> progress = null)
     {
         var file = Path.Combine(folder, apk.Name);
         // Ends a download that has stopped moving; a slow one goes on.

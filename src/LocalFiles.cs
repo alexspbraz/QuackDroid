@@ -30,6 +30,39 @@ static class LocalFiles
         public string LocalName, RemoteName, Comment, Provider;
     }
 
+    static readonly HashSet<string> Programs = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".exe", ".msi", ".com", ".scr", ".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta", ".lnk", ".url", ".reg", ".jar", ".cpl", ".dll", ".msc", ".pif", ".iso", ".img",
+        ".docm", ".xlsm", ".pptm", ".doc", ".xls", ".ppt", ".docx", ".xlsx", ".pptx",
+        ".py", ".pyw", ".wsh", ".chm", ".application", ".appref-ms", ".msp", ".msu", ".jnlp", ".diagcab", ".xll", ".xlam", ".xlsb", ".xltm", ".xla", ".dotm", ".potm", ".ppsm", ".ppam", ".rtf",
+        ".vhd", ".vhdx", ".website", ".library-ms", ".search-ms", ".settingcontent-ms", ".appinstaller", ".msix", ".msixbundle", ".appx", ".appxbundle",
+    };
+
+    /// <summary>Whether opening it on this PC could run something.</summary>
+    public static bool CanRun(string name) => Programs.Contains(Path.GetExtension(name));
+
+    // Only these are opened straight from a device: Windows runs too many kinds of file to list the bad ones.
+    static readonly HashSet<string> Harmless = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".heic", ".mp4", ".mkv", ".mov", ".avi", ".webm", ".mp3", ".m4a", ".ogg", ".opus", ".wav", ".flac", ".aac", ".pdf", ".txt", ".log",
+    };
+
+    public static bool CanOpen(string name) => Harmless.Contains(Path.GetExtension(name));
+
+    /// <summary>As a browser does for a download, so that Windows asks before running it. Best effort: FAT32 cannot hold the mark.</summary>
+    /// <param name="name">What the file will be called.</param>
+    public static void MarkFromOutside(string file, string name, bool always = false)
+    {
+        if (!always && !CanRun(name)) return;
+        try
+        {
+            var written = File.GetLastWriteTime(file);
+            File.WriteAllText(file + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n");
+            File.SetLastWriteTime(file, written);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { }
+    }
+
     [DllImport("mpr", CharSet = CharSet.Unicode, EntryPoint = "WNetAddConnection3W")]
     static extern int AddConnection(nint window, ref NetResource resource, string password, string user, int flags);
 

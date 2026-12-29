@@ -74,6 +74,7 @@
                 <DataTemplate>
                   <DockPanel Margin="0,0,0,6">
                     <Button DockPanel.Dock="Right" Style="{StaticResource Outlined}" Content="{local:T 'Connect'}" CommandParameter="{Binding Key}" AutomationProperties.Name="{Binding Spoken}" Click="KnownClicked" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Tool}" Tag="&#xE711;" CommandParameter="{Binding Key}" AutomationProperties.Name="{local:T 'Forget'}" ToolTip="{local:T 'Forget'}" Click="ForgetClicked" />
                     <TextBlock Text="&#xE701;" Style="{StaticResource Icon}" Margin="0,0,10,0" />
                     <TextBlock Text="{Binding Value}" VerticalAlignment="Center" />
                   </DockPanel>

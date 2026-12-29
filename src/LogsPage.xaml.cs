@@ -256,7 +256,10 @@ public partial class LogsPage : UserControl
     {
         try
         {
-            var file = Extras.NewFile(PcFolder(), "log", "txt", DateTime.Now);
+            var usual = Extras.NewFile(PcFolder(), "log", "txt", DateTime.Now);
+            var ask = new Microsoft.Win32.SaveFileDialog { InitialDirectory = PcFolder(), FileName = Path.GetFileName(usual), Filter = "TXT|*.txt" };
+            if (ask.ShowDialog(Window.GetWindow(this)) != true) return;
+            var file = ask.FileName;
             File.WriteAllLines(file, shown.Select(x => x.Text));
             Status.Text = L.T("Saved {0}", file);
         }

@@ -22,7 +22,7 @@ public partial class RemoteWindow : Window
         Loaded += (_, _) => OkKey.Focus();
         awake.Tick += (_, _) => Ping();
         awake.Start();
-        Closed += (_, _) => { awake.Stop(); Drop(); };
+        Closed += (_, _) => { awake.Stop(); StopHelper(); };
     }
 
     /// <summary>The device picked in the main window; null when there is none to send to.</summary>
@@ -31,7 +31,7 @@ public partial class RemoteWindow : Window
         if (to != serial)
         {
             waiting.Clear();
-            Drop();
+            StopHelper();
             // Started ahead of the first press.
             helper = to == null ? null : KeyHelper.Start(to);
         }
@@ -43,7 +43,7 @@ public partial class RemoteWindow : Window
         Ping();
     }
 
-    async void Drop()
+    async void StopHelper()
     {
         var old = helper;
         helper = null;
@@ -106,7 +106,7 @@ public partial class RemoteWindow : Window
                     // A switched-off device says no to a ping, and the helper is fine. A helper that ended is not.
                     if (!await quick.Press(codes) && running == helper)
                     {
-                        if (codes != "0" || quick.Ended) Drop();
+                        if (codes != "0" || quick.Ended) StopHelper();
                         // A ping is harmless twice, and one that comes late finds the device asleep.
                         if (codes == "0") await Adb.Quick(to, "input keyevent 0");
                     }

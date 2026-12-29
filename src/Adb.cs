@@ -20,7 +20,7 @@ record Device(string Serial, string State, string Model, bool Twin = false, stri
     public bool Mtp => Serial.StartsWith("mtp:");
     public bool Ready => State == "device";
     /// <summary>Over the network (an address, or the name adb found it by) rather than a cable.</summary>
-    public bool Wireless => !Mtp && (Serial.Contains(':') || Serial.Contains("._adb"));
+    public bool Wireless => !Mtp && Adb.Wireless(Serial);
     public string Link => Wireless ? L.T("Network") : Mtp ? L.T("USB (file transfer)") : "USB";
     public string Glyph => Wireless ? "\uE701" : "\uE88E";
     /// <summary>Nothing but Twin differs, which only says that another device came or went.</summary>
@@ -58,10 +58,10 @@ static class Adb
         new[]
         {
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Android\Sdk\platform-tools"),
-            Path.Combine(AppContext.BaseDirectory, "platform-tools"),
         }
         // Not through PATH: winget changes it only for programs started afterwards.
         .Concat(FromWinget(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WinGet\Packages")))
+        .Append(Path.Combine(AppContext.BaseDirectory, "platform-tools"))
         .Concat((Environment.GetEnvironmentVariable("PATH") ?? "").Split(';').Select(d => d.Trim(' ', '"')))
         .Where(Path.IsPathFullyQualified)
         .Select(d => Path.Combine(d, "adb.exe")).FirstOrDefault(File.Exists);
@@ -70,6 +70,11 @@ static class Adb
     /// <summary>Answers instead of adb when the app runs with --demo.</summary>
     public static Func<string[], CancellationToken, Task<(int, string, string)>> Fake;
 #endif
+
+    /// <summary>Before 33.0.3 "adb pull" of a folder takes whatever names the device sends, "..\\" included.</summary>
+    public static bool TooOld(string versionOutput) =>
+        System.Text.RegularExpressions.Regex.Match(versionOutput, @"^Version (\d+\.\d+\.\d+)", System.Text.RegularExpressions.RegexOptions.Multiline) is { Success: true } m
+        && Version.Parse(m.Groups[1].Value) < new Version(33, 0, 3);
 
     // Not redirected: the adb daemon would inherit the pipes and the read would never end.
     public static void StartServer()
@@ -194,6 +199,8 @@ static class Adb
         }
         catch (OperationCanceledException) { throw new IOException(L.T("adb is not answering.")); }
     }
+
+    public static string NameOf(string path) => path.TrimEnd('/')[(path.TrimEnd('/').LastIndexOf('/') + 1)..];
 
     public static bool Wireless(string serial) => serial.Contains(':') || serial.Contains("._adb");
 
@@ -393,13 +400,21 @@ static class Adb
     }
 
     /// <summary>By name only: asked on every mouse move, where a lost network drive would freeze the window.</summary>
-    public static bool IsApk(string path) => path.EndsWith(".apk", StringComparison.OrdinalIgnoreCase);
+    public static bool IsApk(string path) => path.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) || IsBundle(path);
+    static bool IsBundle(string path) => path.EndsWith(".apks", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".apkm", StringComparison.OrdinalIgnoreCase);
+    /// <summary>An APK, a set of its parts in one file, or a folder of parts as "Save APK" makes. Reads the disk.</summary>
+    public static bool Installable(string path) => File.Exists(path) ? IsApk(path) : File.Exists(Path.Combine(path, "base.apk"));
 
     /// <summary>Installs or updates an app, keeping its data.
     /// Copied first and installed from the device: "adb install" says nothing until it is done.</summary>
     /// <param name="progress">The bytes copied so far; null once the device is installing.</param>
     public static async Task Install(string serial, string apk, CancellationToken ct, Action<long?> progress = null)
     {
+        if (Directory.Exists(apk) || IsBundle(apk))
+        {
+            await InstallParts(serial, apk, ct, progress);
+            return;
+        }
         var spare = "/data/local/tmp/.quackadb-" + Guid.NewGuid().ToString("N")[..12] + ".apk";
         try
         {
@@ -413,7 +428,7 @@ static class Adb
             progress?.Invoke(null);
             var (code, o, e) = await Run(ct, "-s", serial, "shell", "pm install -r " + Q(spare));
             // Old versions exit 0 on failure.
-            if (code != 0 || !(o + e).Contains("Success")) throw new IOException(L.T("{0} was not installed.", Path.GetFileName(apk)) + " " + NoTrace(e + o));
+            if (code != 0 || !(o + e).Contains("Success")) throw new IOException(L.T("{0} was not installed.", Path.GetFileName(apk)) + " " + Why(NoTrace(e + o)));
         }
         finally
         {
@@ -422,6 +437,110 @@ static class Adb
             catch (Exception ex) when (ex is IOException or OperationCanceledException) { }
         }
     }
+
+    /// <summary>An app in several APKs goes in as one "session": all of its parts, or nothing.</summary>
+    static async Task InstallParts(string serial, string source, CancellationToken ct, Action<long?> progress)
+    {
+        var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(source));
+        IOException Failed(string why) => new(L.T("{0} was not installed.", name) + " " + why);
+        string unpacked = null, session = null;
+        var spares = new List<string>();
+        try
+        {
+            string[] parts;
+            if (Directory.Exists(source)) parts = Directory.GetFiles(source, "*.apk");
+            else
+            {
+                unpacked = Directory.CreateTempSubdirectory("quackdroid-apks-").FullName;
+                parts = await Task.Run(() => Unpack(source, unpacked), ct);
+            }
+            if (parts.Length == 0) throw Failed(L.T("It holds no APK that can be installed this way."));
+            long sent = 0;
+            foreach (var part in parts)
+            {
+                var spare = "/data/local/tmp/.quackadb-" + Guid.NewGuid().ToString("N")[..12] + ".apk";
+                spares.Add(spare);
+                await Push(serial, part, spare, ct);
+                progress?.Invoke(sent += new FileInfo(part).Length);
+            }
+            progress?.Invoke(null);
+            async Task<string> Pm(string command)
+            {
+                var (code, o, e) = await Run(ct, "-s", serial, "shell", "pm " + command);
+                if (code != 0 || !(o + e).Contains("Success")) throw Failed(Why(NoTrace(e + o)));
+                return o;
+            }
+            session = Regex.Match(await Pm("install-create -r"), @"\[(\d+)\]").Groups[1].Value;
+            if (session.Length == 0) throw Failed("");
+            for (var i = 0; i < parts.Length; i++) await Pm($"install-write -S {new FileInfo(parts[i]).Length} {session} part{i} {Q(spares[i])}");
+            await Pm("install-commit " + session);
+            session = null;
+        }
+        finally
+        {
+            // The files first, each on its own: after a refused commit there is no session left to abandon.
+            if (spares.Count > 0)
+                try { await Quick(serial, "rm -f " + string.Join(' ', spares.Select(Q))); }
+                catch (Exception ex) when (ex is IOException or OperationCanceledException) { }
+            if (session is { Length: > 0 })
+                try { await Quick(serial, "pm install-abandon " + session); }
+                catch (Exception ex) when (ex is IOException or OperationCanceledException) { }
+            if (unpacked != null)
+                try { Directory.Delete(unpacked, true); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>The APKs at the top of the archive, under names chosen here. Archives made for Google's bundletool keep
+    /// many variants in folders, only some of which belong on one device: those give nothing.</summary>
+    public static string[] Unpack(string archive, string folder)
+    {
+        try
+        {
+            using var zip = System.IO.Compression.ZipFile.OpenRead(archive);
+            if (zip.Entries.Any(e => e.FullName.StartsWith("splits/", StringComparison.Ordinal))) return [];
+            return [.. zip.Entries.Where(e => !e.FullName.Contains('/') && IsApk(e.FullName) && !IsBundle(e.FullName)).Select((e, i) =>
+            {
+                if (e.Length > 4L << 30) throw new IOException(L.T("It holds no APK that can be installed this way."));
+                var path = Path.Combine(folder, $"part{i}.apk");
+                System.IO.Compression.ZipFileExtensions.ExtractToFile(e, path);
+                return path;
+            })];
+        }
+        catch (InvalidDataException ex) { throw new IOException(ex.Message, ex); }
+    }
+
+    /// <summary>Copies or moves within the device. Never onto something: the caller picks a free name, and it is checked again there.
+    /// Within one storage a move is a rename; between two, the original goes only after all of it arrived.</summary>
+    public static string PlaceCommand(string from, string toDir, string name, bool move, string temp = null)
+    {
+        string f = Q(from), d = Q(Join(toDir, name)), t = Q(temp ?? Join(toDir, ".quackadb-" + Guid.NewGuid().ToString("N")[..12] + ".part"));
+        var taken = Q(L.T("That name already exists."));
+        // With the dates where this Android's cp knows how.
+        // The trap: adb that is cut off hangs the shell up, and a half copy must not stay.
+        var copy = "trap " + Q("rm -rf " + t + "; exit 1") + " HUP INT TERM; " + $"{{ cp -R --preserve=t {f} {t} 2>/dev/null || {{ rm -rf {t}; cp -R {f} {t}; }}; }} && {{ [ ! -e {d} ] && mv {t} {d}; }} || {{ rm -rf {t}; exit 1; }}";
+        var check = $"if [ -e {d} ]; then echo {taken}; exit 1; fi; ";
+        return check + (move ? $"if [ \"$(stat -c %d {f})\" = \"$(stat -c %d {Q(toDir.TrimEnd('/') + "/")})\" ]; then mv -n {f} {d}; else {copy} && rm -rf {f}; fi" : copy);
+    }
+
+    /// <summary>"name", or "name (2)" and so on, for the first that is not taken.</summary>
+    public static string FreeName(string name, bool folder, ICollection<string> taken)
+    {
+        var dot = folder ? -1 : name.LastIndexOf('.');
+        var (stem, ending) = dot > 0 ? (name[..dot], name[dot..]) : (name, "");
+        var free = name;
+        for (var n = 2; taken.Contains(free); n++) free = $"{stem} ({n}){ending}";
+        return free;
+    }
+
+    /// <summary>The common reasons Android gives, in plain words; the rest as it says them.</summary>
+    public static string Why(string said) =>
+        said.Contains("INSTALL_FAILED_VERSION_DOWNGRADE") ? L.T("The device already has a newer version.")
+        : said.Contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE") || said.Contains("signatures do not match") ? L.T("The installed app is signed differently. Uninstall it first.")
+        : said.Contains("INSTALL_FAILED_INSUFFICIENT_STORAGE") ? L.T("The device is out of space.")
+        : said.Contains("INSTALL_FAILED_NO_MATCHING_ABIS") ? L.T("It does not fit this device’s processor.")
+        : said.Contains("INSTALL_FAILED_OLDER_SDK") ? L.T("This Android version is too old for it.")
+        : said;
 
     /// <summary>Without the lines of a Java stack trace: "pm" prints one for a damaged APK.</summary>
     public static string NoTrace(string said) => Regex.Replace(said, @"^(\s+at |Caused by: |\s+\.\.\. \d+ more).*\n?", "", RegexOptions.Multiline).Trim();
@@ -537,7 +656,7 @@ class AdbSide(string serial) : ISide
             Links = async ct => await Adb.Links(serial, ct) is var (usb, wifi) ? ((f, t, c) => Adb.Pull(usb, f, t, c), (f, t, c) => Adb.Pull(wifi, f, t, c)) : null,
         };
 
-    public string NameOf(string path) => path.TrimEnd('/')[(path.TrimEnd('/').LastIndexOf('/') + 1)..];
+    public string NameOf(string path) => Adb.NameOf(path);
     public string Join(string dir, string rel) => Adb.Join(dir, rel);
 
     Task<(int Code, string Out, string Err)> Shell(string command, CancellationToken ct) => Adb.Run(ct, "-s", serial, "shell", command);

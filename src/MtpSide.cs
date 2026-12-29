@@ -115,7 +115,7 @@ class MtpSide(Func<IMtpStore> open) : ISide
 
     static long Seconds(DateTime local) => local == default ? 0 : new DateTimeOffset(local).ToUnixTimeSeconds();
 
-    public string NameOf(string path) => path.TrimEnd('/')[(path.TrimEnd('/').LastIndexOf('/') + 1)..];
+    public string NameOf(string path) => Adb.NameOf(path);
     public string Join(string dir, string rel) => Adb.Join(dir, rel);
 
     List<Place> lastPlaces;
@@ -147,6 +147,8 @@ class MtpSide(Func<IMtpStore> open) : ISide
         {
             ct.ThrowIfCancellationRequested();
             nodes.Add(new(rel, item.IsDir, item.Size, Seconds(item.Modified)));
+            // A device that reports folders without end must not take the app down with it.
+            if (item.IsDir && rel.Count(c => c == '/') > 100) throw new IOException(L.T("“{0}” is nested too deeply.", path));
             if (item.IsDir)
                 foreach (var x in Kids(item.Id)) Walk(x, rel.Length == 0 ? x.Name : rel + "/" + x.Name);
         }

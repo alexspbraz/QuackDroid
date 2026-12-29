@@ -160,7 +160,7 @@ public partial class OptimizePage : UserControl
         var safe = SafePicks;
         AllButton.Content = safe.Count > 0 && safe.All(p => p.Chosen) ? L.T("Select none") : L.T("Select all");
         var n = picks.Count(p => p.Chosen);
-        RemoveButton.Content = n == 0 ? L.T("Remove") : L.N(n, "Remove 1 app", "Remove {0} apps");
+        RemoveButton.Content = n == 0 ? L.T("Turn off") : L.N(n, "Turn off 1 app", "Turn off {0} apps");
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -180,7 +180,7 @@ public partial class OptimizePage : UserControl
     {
         MayChange();
         var (serial, sdk, chosen) = (listed, phone.Sdk, picks.Where(p => p.Chosen).Select(p => p.App).ToList());
-        if (!Dialog.Confirm(Window.GetWindow(this), L.N(chosen.Count, "Remove 1 app?", "Remove {0} apps?"), Question(chosen), L.T("Remove"))) return;
+        if (!Dialog.Confirm(Window.GetWindow(this), L.N(chosen.Count, "Turn off 1 app?", "Turn off {0} apps?"), Question(chosen), L.T("Turn off"))) return;
         restored = -1;
         List<Bloat> refused = [];
         try
@@ -225,6 +225,34 @@ public partial class OptimizePage : UserControl
                 await Load(serial, default);
                 if (back && listed != null) Status.Text = L.T("Restored {0}", app.Name);
             }
+        });
+    }
+
+    async void RestoreAllClicked(object sender, RoutedEventArgs e)
+    {
+        var apps = phone.Off.ToList();
+        await Run(async ct =>
+        {
+            MayChange();
+            var serial = listed;
+            List<string> failed = [];
+            var done = 0;
+            try
+            {
+                foreach (var app in apps)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    Working(L.T("Restoring {0}", app.Name));
+                    try { await Optimize.Restore(serial, app.Package, phone.Installed.Contains(app.Package), ct); done++; }
+                    catch (IOException ex) { failed.Add($"{app.Name}: {ex.Message}"); }
+                }
+            }
+            finally
+            {
+                await Load(serial, default);
+                if (listed != null) Status.Text = L.N(done, "1 app restored", "{0} apps restored");
+            }
+            if (failed.Count > 0) throw new IOException(string.Join("\n", failed));
         });
     }
 

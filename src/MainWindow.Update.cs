@@ -50,6 +50,12 @@ public partial class MainWindow
                     if (asked) UpdateText.Text = L.T("This is the newest version.");
                     return;
                 }
+                if (asked) Update.ForgetFailure();
+                else if (release.Version == Update.Failed)
+                {
+                    UpdateText.Text = Status.Text = L.T("Version {0} could not be installed. Download it from GitHub.", release.Version.ToString(3));
+                    return;
+                }
                 if (!Update.Possible())
                 {
                     UpdateText.Text = Status.Text = L.T("Version {0} is available. This copy cannot update itself: download it from GitHub.", release.Version.ToString(3));

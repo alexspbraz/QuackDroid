@@ -13,13 +13,19 @@ public partial class SearchWindow : Window
     /// <summary>The full path of the result to show, when one was chosen.</summary>
     public string Picked { get; private set; }
 
-    internal SearchWindow(Window owner, string where, Func<string, CancellationToken, Task<List<(Entry, string)>>> search)
+    internal SearchWindow(Window owner, string where, Func<string, CancellationToken, Task<List<(Entry, string)>>> search, string typed = null)
     {
         InitializeComponent();
         Owner = owner;
         this.search = search;
         Title = Heading.Text = L.T("Search in {0} and the folders inside", where);
-        Loaded += (_, _) => Term.Focus();
+        Loaded += (_, _) =>
+        {
+            Term.Focus();
+            if (typed == null) return;
+            Term.Text = typed;
+            SearchClicked(this, null);
+        };
         // Enter on a result shows it, and does not search again.
         Results.IsKeyboardFocusWithinChanged += (_, _) => SearchButton.IsDefault = !(GoButton.IsDefault = Results.IsKeyboardFocusWithin);
         Closed += (_, _) => running?.Cancel();

@@ -23,6 +23,21 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // For release.ps1, without a window.
+        if (e.Args is ["--sign", var keyFile, var file])
+        {
+            var done = 0;
+            try { Update.Sign(keyFile, file); }
+            catch (Exception ex) when (ex is IOException or System.Security.Cryptography.CryptographicException or ArgumentException) { done = 1; }
+            Shutdown(done);
+            return;
+        }
+        if (e.Args is ["--newkey", var made, var publicFile])
+        {
+            File.WriteAllText(publicFile, Update.NewKey(made));
+            Shutdown(0);
+            return;
+        }
         if (e.Args.Contains("--selftest"))
         {
             var pages = SelfTest.Pages();
@@ -30,7 +45,8 @@ public partial class App : Application
             return;
         }
         // Refused when a copy run as administrator already holds it, which then does the job.
-        try { running = new System.Threading.Mutex(false, "QuackDroid"); }
+        var first = true;
+        try { running = new System.Threading.Mutex(false, "QuackDroid", out first); }
         catch (UnauthorizedAccessException) { }
         var light = false;
 #if DEBUG
@@ -41,6 +57,12 @@ public partial class App : Application
             return;
         }
 #endif
+        // Two windows would save over each other's settings. A first one that is closing has no window left, and does not count.
+        if (!first && !e.Args.Contains("--demo") && Raise())
+        {
+            Shutdown();
+            return;
+        }
         var saved = Settings.Load(Settings.Default);
         // Before anything with words in it. The self-test above stays English.
         L.Start(saved.Language);
@@ -69,7 +91,25 @@ public partial class App : Application
         ApplyTheme(saved.Theme, saved.Accent);
         SystemEvents.UserPreferenceChanged += (_, _) => Dispatcher.InvokeAsync(() => ApplyTheme(theme, accent));
         Task.Run(Thumbnails.Sweep);
+        Task.Run(QuackDroid.MainWindow.SweepOpened);
         new MainWindow().Show();
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ShowWindowAsync(nint window, int how);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(nint window);
+
+    static bool Raise()
+    {
+        using var me = System.Diagnostics.Process.GetCurrentProcess();
+        foreach (var other in System.Diagnostics.Process.GetProcessesByName(me.ProcessName))
+            using (other)
+                if (other.Id != me.Id && other.MainWindowHandle is var window && window != 0)
+                {
+                    ShowWindowAsync(window, 9); // SW_RESTORE
+                    SetForegroundWindow(window);
+                    return true;
+                }
+        return false;
     }
 
     bool forceLight;

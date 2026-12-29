@@ -86,7 +86,7 @@ static class Apps
 
     public static async Task<List<AndroidApp>> List(string serial, CancellationToken ct = default)
     {
-        var apps = Parse(await Adb.Quick(serial, "pm list packages -3", ct));
+        var apps = Parse(await Adb.Quick(serial, $"pm list packages -3 --user {await User(serial, ct)}", ct));
         if (apps.Count == 0) return apps;
         var output = await Names(serial, ct);
         // Off the window's thread: there is a picture to decode for each app.
@@ -168,9 +168,24 @@ static class Apps
         limit.CancelAfter(TimeSpan.FromMinutes(2));
         int code;
         string o, e;
-        try { (code, o, e) = await Adb.Run(limit.Token, "-s", serial, "uninstall", package); }
+        // This profile only: a work or second profile keeps its copy and its data.
+        try { (code, o, e) = await Adb.Run(limit.Token, "-s", serial, "shell", $"pm uninstall --user {await User(serial, limit.Token)} {Adb.Q(package)}"); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new IOException(L.T("{0}: the device did not answer. Check on the device whether the app is gone.", package)); }
         if (code != 0 || !o.Contains("Success")) throw new IOException($"{package}: {(e + o).Trim()}");
+    }
+
+    /// <summary>The profile in front. Without a number pm means every profile, which phones with a secure folder refuse.</summary>
+    public static async Task<int> User(string serial, CancellationToken ct)
+    {
+        var (_, o, _) = await Adb.Run(ct, "-s", serial, "shell", "am get-current-user");
+        return int.TryParse(o.Trim(), out var user) ? user : 0;
+    }
+
+    /// <summary>"pm path" knows --user only from Android 9 or so.</summary>
+    static async Task<string> PathOf(string serial, string package, CancellationToken ct)
+    {
+        try { return await Adb.Quick(serial, $"pm path --user {await User(serial, ct)} {Adb.Q(package)}", ct); }
+        catch (IOException) { return await Adb.Quick(serial, "pm path " + Adb.Q(package), ct); }
     }
 
     public static List<string> ParsePaths(string text) =>
@@ -213,7 +228,7 @@ static class Apps
     {
         Check(package);
         if (!Plan.ValidOnWindows(package)) throw new IOException(L.T("{0}: Windows does not allow that name.", package));
-        var paths = ParsePaths(await Adb.Quick(serial, "pm path " + Adb.Q(package), ct));
+        var paths = ParsePaths(await PathOf(serial, package, ct));
         if (paths.Count == 0) throw new IOException(L.T("{0}: no APK was found.", package));
         var target = paths.Count == 1 ? Path.Combine(folder, package + ".apk") : FreeFolder(folder, package);
         var replace = Path.Exists(target);

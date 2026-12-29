@@ -2,14 +2,19 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- The single-file release needs this package: without it here, building the release rewrites packages.lock.json. -->
+    <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
     <UseWPF>true</UseWPF>
     <Nullable>disable</Nullable>
     <!-- The console calls that stop a scrcpy recording are generated code. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>QuackDroid</AssemblyName>
-    <Version>1.5.0</Version>
+    <Version>1.6.0</Version>
     <RootNamespace>QuackDroid</RootNamespace>
+    <!-- The same packages for everyone who builds it. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <ApplicationIcon>duck.ico</ApplicationIcon>
     <!-- Keeps local folder names out of the published files. -->
     <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>

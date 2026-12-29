@@ -125,6 +125,61 @@ partial class MainWindow
         finally { Directory.Delete(pc, true); }
     }
 
+    public static async Task ClipboardAndOpen(Action<string> say)
+    {
+        var sent = new List<string>();
+        Mtp.Fake = ([], new SelfTest.FakeStore());
+        Adb.Fake = (a, ct) =>
+        {
+            if (a[0] == "devices") return Task.FromResult((0, "List of devices attached\nfake device model:Test\n", ""));
+            sent.Add(a[^1]);
+            return Demo.Answer(a, ct);
+        };
+        var w = Unseen();
+        var pc = Directory.CreateTempSubdirectory("quackclip").FullName;
+        try
+        {
+            await Until(() => w.device != null && w.places.Count > 0 && w.Quiet, "the device");
+            int Placed() => sent.Count(c => c.StartsWith("if [ -e"));
+            await w.Go("/sdcard/Download");
+            w.Pick("platform-notes.txt");
+            await w.Press(w.PhoneCopy, () => w.clip.Paths?.Count == 1, "copy");
+            await w.Press(w.PhonePaste, () => Placed() == 1, "paste");
+            Check(sent.Last(c => c.StartsWith("if [ -e")).Contains("platform-notes (2).txt"), "a taken name gets a number: " + w.Shown);
+            w.Pick("platform-notes.txt");
+            await w.Press(w.PhoneCut, () => w.clip.Cut, "cut");
+            await w.Go("/storage/1234-ABCD/Films");
+            await w.Press(w.PhonePaste, () => Placed() == 2 && w.clip.Paths == null, "paste a cut");
+            say("ui copy, cut and paste on the device ok");
+
+            await w.Go("/sdcard/Download");
+            foreach (var (name, how) in new[] { ("platform-notes.txt", "open "), ("field-recorder.apk", "show ") })
+            {
+                var before = UiTest.Asked.Count;
+                w.Pick(name);
+                await w.Do(w.OpenFromDevice);
+                Check(UiTest.Asked.Count == before + 1 && UiTest.Asked[^1].StartsWith(how) && UiTest.Asked[^1].EndsWith(name), how + name + ": " + w.Shown);
+                var file = new FileInfo(UiTest.Asked[^1][how.Length..]);
+                Check(file.Exists && file.IsReadOnly == (how == "open "), "read only only when opened: " + name);
+                file.IsReadOnly = false;
+                file.Directory!.Delete(true);
+            }
+            say("ui open from the device ok");
+
+            await w.Do(() => w.Pc.Go(pc));
+            w.Pick("platform-notes.txt");
+            await w.Press(w.PhoneCopy, () => !w.clip.Cut && w.clip.Paths?.Count == 1, "copy to the PC");
+            w.PcPaste.Execute(null);
+            await Until(() => File.Exists(Path.Combine(pc, "platform-notes.txt")) && w.Quiet, "pasted on the PC; " + w.Shown);
+            say("ui paste onto the PC ok");
+        }
+        finally
+        {
+            w.Close();
+            Directory.Delete(pc, true);
+        }
+    }
+
     public static async Task Scenarios(Action<string> say)
     {
         var store = new SelfTest.FakeStore { Room = 64L << 30 };

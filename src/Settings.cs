@@ -55,6 +55,9 @@ class Settings
     public string Page { get; set; } = "Home";
     public bool RailCollapsed { get; set; }
 
+    /// <summary>The file was there and could not be read: it must not be written over.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Unreadable { get; private set; }
+
     public static string Default => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "QuackDroid", "settings.json");
 
     /// <summary>Whether the window can go back there: a monitor may be gone, and a size WPF refuses would stop every start.</summary>
@@ -71,7 +74,7 @@ class Settings
     {
         try
         {
-            var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(file)) ?? new();
+            var s = JsonSerializer.Deserialize<Settings>(Read(file)) ?? new();
             // A hand-edited file may say null where something belongs.
             s.Favourites = [.. (s.Favourites ?? []).Where(f => f?.Path != null)];
             s.Hidden = [.. (s.Hidden ?? []).Where(f => f?.Path != null)];
@@ -85,7 +88,16 @@ class Settings
             if (!double.IsFinite(s.Left + s.Top + s.Width + s.Height)) s.Left = s.Top = s.Width = s.Height = 0;
             return s;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return new(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new() { Unreadable = File.Exists(file) }; }
+        catch (JsonException) { return new(); }
+    }
+
+    // A backup or a virus scanner can hold the file for a moment.
+    static string Read(string file)
+    {
+        for (var i = 0; ; i++)
+            try { return File.ReadAllText(file); }
+            catch (IOException) when (i < 3 && File.Exists(file)) { Thread.Sleep(200); }
     }
 
     // WPF throws on a negative width.
@@ -94,6 +106,7 @@ class Settings
 
     public void Save(string file)
     {
+        if (Unreadable) return;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file));

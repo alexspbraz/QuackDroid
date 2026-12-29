@@ -75,7 +75,7 @@
             <StackPanel x:Name="SafePart">
               <DockPanel>
                 <Button x:Name="AllButton" DockPanel.Dock="Right" Style="{StaticResource Outlined}" Click="SelectAllClicked" />
-                <TextBlock Text="{local:T 'Safe to remove'}" Style="{StaticResource Heading}" FontSize="16" VerticalAlignment="Center" />
+                <TextBlock Text="{local:T 'Extras'}" Style="{StaticResource Heading}" FontSize="16" VerticalAlignment="Center" />
               </DockPanel>
               <local:ButtonRow x:Name="Safe" ItemTemplate="{StaticResource Present}" Focusable="False" />
             </StackPanel>
@@ -85,7 +85,10 @@
             </StackPanel>
             <TextBlock x:Name="Nothing" Text="{local:T 'Nothing left to remove.'}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
             <StackPanel x:Name="OffPart" Margin="0,16,0,0">
-              <TextBlock Text="{local:T 'Turned off'}" Style="{StaticResource Heading}" FontSize="16" />
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource Outlined}" Content="{local:T 'Restore all'}" Click="RestoreAllClicked" />
+                <TextBlock Text="{local:T 'Turned off'}" Style="{StaticResource Heading}" FontSize="16" VerticalAlignment="Center" />
+              </DockPanel>
               <local:ButtonRow x:Name="Off" Focusable="False">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>

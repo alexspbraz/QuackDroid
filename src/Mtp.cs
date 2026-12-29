@@ -252,7 +252,9 @@ static unsafe class Mtp
                     {
                         var child = batch[i].ToString();
                         Marshal.FreeCoTaskMem((nint)batch[i].Value);
-                        items.Add(Get(child));
+                        // Deleted while the folder was being read.
+                        try { items.Add(Get(child)); }
+                        catch (COMException ex) when ((uint)ex.HResult is 0x80070490 or 0x80070002 or 0x80042009) { }
                     }
                     // S_FALSE: that was the last of them.
                     if (hr.Value != 0 || got == 0) return items;

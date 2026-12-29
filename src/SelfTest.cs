@@ -17,6 +17,7 @@ static partial class SelfTest
 #if DEBUG
             await Removal(); lines.Add("app removal and restore ok");
             await Blocking(); lines.Add("ad blocking ok");
+            await AppsAndLinks(); lines.Add("saving, uninstalling and pairing the two links ok");
 #endif
             await Transfers(); lines.Add("transfer engine ok (between two PC folders)");
             await MtpSides(); await MtpCopies(); await MtpDangers(); MtpList(); await MtpStall(); await MtpFaults(); MtpFallback(); await MtpPage(); lines.Add("MTP paths, replace and copying ok");
@@ -154,6 +155,66 @@ static partial class SelfTest
     }
 
     /// <summary>Ad blocking that the network does not let through is taken back.</summary>
+    static async Task AppsAndLinks()
+    {
+        var was = Adb.Fake;
+        var sent = new List<string>();
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        var parts = 1;
+        var refuse = false;
+        Adb.Fake = (args, _) =>
+        {
+            sent.Add(string.Join(' ', args));
+            var command = args[^1];
+            if (args.Contains("pull")) { File.WriteAllText(command, "apk"); return Task.FromResult((0, "", "")); }
+            if (args[0] == "devices") return Task.FromResult((0, "List\ncable device model:A\n10.0.0.2:5555 device model:A\nother device model:A\n", ""));
+            return Task.FromResult((0, command == "am get-current-user" ? "10\n"
+                : command.StartsWith("pm path") ? "package:/data/app/base.apk\n" + (parts > 1 ? "package:/data/app/split_config.apk\n" : "")
+                : command.StartsWith("pm uninstall") ? refuse ? "Failure [DELETE_FAILED]" : "Success"
+                // The same serial number on all three, one boot id shared by the first two.
+                : command.StartsWith("getprop ro.serialno") ? "S1\n" + (args[1] == "other" ? "boot2" : "boot1") + "\n" : "", ""));
+        };
+        try
+        {
+            var one = await Apps.Save("x", "a.app", folder, _ => true, default);
+            Is(one == Path.Combine(folder, "a.app.apk") && File.ReadAllText(one) == "apk", "one APK saved");
+            Is(await Apps.Save("x", "a.app", folder, _ => false, default) == null && File.Exists(one), "a refused replacement leaves the file");
+            parts = 2;
+            var split = await Apps.Save("x", "a.app", folder, _ => true, default);
+            Is(Directory.Exists(split) && Adb.Installable(split) && Directory.GetFiles(split).Length == 2, "a split app is saved as a folder that installs");
+            Is(Directory.GetFileSystemEntries(folder).Length == 2, "no temporary files left");
+            Is(sent.Any(c => c.Contains("pm path --user 10")), "the profile in front is asked for");
+            sent.Clear();
+            await Apps.Uninstall("x", "a.app", default);
+            Is(sent[^1].Contains("pm uninstall --user 10 'a.app'"), "uninstalls for one profile only");
+            refuse = true;
+            var threw = false;
+            try { await Apps.Uninstall("x", "a.app", default); } catch (IOException) { threw = true; }
+            Is(threw, "a refused uninstall is reported");
+            sent.Clear();
+            // A commit that is refused: Android has dropped the session by then, so abandoning it fails too.
+            var fake = Adb.Fake;
+            Adb.Fake = (args, ct) => args[^1] switch
+            {
+                var c when c.StartsWith("pm install-create") => Task.FromResult((0, "Success: created install session [7]", "")),
+                var c when c.StartsWith("pm install-write") => Task.FromResult((0, "Success", "")),
+                var c when c.StartsWith("pm install-") => Task.FromResult((1, "", "Failure")),
+                _ => fake(args, ct),
+            };
+            threw = false;
+            try { await Adb.Install("x", split, default); } catch (IOException) { threw = true; }
+            Is(threw && sent.Any(c => c.Contains("rm -f '/data/local/tmp/.quackadb-")), "a refused install removes its parts");
+            Adb.Fake = fake;
+            Is(await Adb.Links("cable", default) is ("cable", "10.0.0.2:5555"), "USB and Wi-Fi of one phone are paired");
+            Is(await Adb.Links("other", default) == null, "another start of another phone is not");
+        }
+        finally
+        {
+            Adb.Fake = was;
+            Directory.Delete(folder, true);
+        }
+    }
+
     static async Task Blocking()
     {
         var was = Adb.Fake;
@@ -176,7 +237,7 @@ static partial class SelfTest
             Is(threw && sent[^1].Contains("private_dns_specifier my.dns") && sent[^1].Contains("private_dns_mode hostname") && sent[^1].Contains("rm -f"), "no names: what was there comes back");
             sent.Clear();
             await Optimize.BlockAds("x", false, before);
-            Is(sent is [var off] && off.Contains("delete global private_dns_mode") && off.Contains("delete global private_dns_specifier"), "ad blocking off");
+            Is(sent is [var read, var off] && read.StartsWith("cat ") && off.Contains("delete global private_dns_mode") && off.Contains("delete global private_dns_specifier"), "ad blocking off");
         }
         finally { Adb.Fake = was; }
     }
@@ -207,7 +268,7 @@ static partial class SelfTest
             && Mtp.UsbSerial(@"USB\VID_18D1&PID_4EE1\ABC123", @"USB\ROOT_HUB30\4&1&0") == "ABC123", "USB serial of an MTP device");
         Is(Mtp.UsbSerial(@"USB\VID_18D1&PID_4EE1\6&2A1&0&3", @"USB\ROOT_HUB30\4&1&0") == null, "no serial from a made-up id");
         Is(Adb.Q("a'b & c") == "'a'\\''b & c'", "quoting");
-        Is(Adb.IsApk(@"C:\a b.APK") && !Adb.IsApk("a.apk.exe") && !Adb.IsApk("a.apks"), "apk names");
+        Is(Adb.IsApk(@"C:\a b.APK") && !Adb.IsApk("a.apk.exe") && Adb.IsApk("a.apks") && Adb.IsApk("a.apkm") && !Adb.IsApk("a.xapk"), "apk names");
         Is(Adb.Parent("/storage/X/a") == "/storage/X" && Adb.Parent("/sdcard") == "/", "parent");
         Is(!Adb.ValidName("..") && !Adb.ValidName("a/b") && Adb.ValidName("a b"), "names");
         foreach (var no in new[] { "/", "/storage/", "/storage/emulated", "/storage/self", "/mnt/user/0", "/mnt/user/0/1234-ABCD", "/system/bin", "/data", "/sdcard/..", "/sdcardx" })
@@ -315,10 +376,29 @@ static partial class SelfTest
         }
         bool HasIcon(string icon) => Apps.Named([new("a.one")], $"a.one\tOne\t2.5\t{icon}\r\n") is [{ Name: "One", Version: "2.5", Icon: not null }];
         Is(HasIcon(Png(72, 72)) && !HasIcon("") && !HasIcon("%") && !HasIcon("AAAA") && !HasIcon(Png(1, 5000)), "app icons, only the size the helper draws");
-        string Answer(string tag, string host) => $$"""{"tag_name":"{{tag}}","assets":[{"name":"x-win-x64.zip","browser_download_url":"{{host}}/x.zip"},{"name":"x-win-x64.zip.sha256","browser_download_url":"{{host}}/x.sha256"}]}""";
+        string Answer(string tag, string host) => $$"""{"tag_name":"{{tag}}","assets":[{"name":"x-win-x64.zip","browser_download_url":"{{host}}/x.zip"},{"name":"x-win-x64.zip.sha256","browser_download_url":"{{host}}/x.sha256"},{"name":"x-win-x64.zip.sig","browser_download_url":"{{host}}/x.sig"}]}""";
         const string ours = "https://github.com/alexspbraz/QuackDroid/releases/download/v";
         Is(Update.Parse(Answer("v1.1.0", ours), new(1, 0, 0))?.Version == new Version(1, 1, 0) && Update.Parse(Answer("v1.0.0", ours), new(1, 0, 0)) == null
             && Update.Parse(Answer("v2.0.0", "https://example.com"), new(1, 0, 0)) == null && Update.Parse(Answer("v1.1", ours), new(1, 0, 0)) == null && Update.Parse(Answer("v1.0.0.1", ours), new(1, 0, 0)) == null && Update.Parse("{}", new(1, 0, 0)) == null && Update.Parse("<", new(1, 0, 0)) == null, "only a newer release from this project is taken");
+        Is(Adb.FreeName("a.txt", false, ["a.txt", "a (2).txt"]) == "a (3).txt" && Adb.FreeName("v1.0", true, ["v1.0"]) == "v1.0 (2)" && Adb.FreeName("b", false, []) == "b", "free names on the device");
+        var moved = Adb.PlaceCommand("/sdcard/a'b", "/storage/X", "a'b", true);
+        Is(moved.StartsWith("if [ -e") && moved.IndexOf("cp -R") < moved.IndexOf("rm -rf '/sdcard/a'\\''b'") && !Adb.PlaceCommand("/sdcard/a", "/sdcard/b", "a", false).Contains("rm -rf '/sdcard/a'"), "a move removes the original only after the copy, a copy never");
+        Is(LocalFiles.CanOpen("a.JPG") && !LocalFiles.CanOpen("notes.py") && !LocalFiles.CanOpen("x.svg") && !LocalFiles.CanOpen("noending") && LocalFiles.CanRun("notes.py"), "only harmless files open from a device");
+        Is(Adb.Why("Failure [INSTALL_FAILED_VERSION_DOWNGRADE]").Length < 60 && Adb.Why("odd") == "odd", "install errors in plain words");
+        {
+            var keys = Directory.CreateTempSubdirectory().FullName;
+            try
+            {
+                var (key, file) = (Path.Combine(keys, "key"), Path.Combine(keys, "zip"));
+                var open = Update.NewKey(key);
+                File.WriteAllText(file, "release");
+                Update.Sign(key, file, open);
+                var signature = File.ReadAllText(file + ".sig");
+                Is(Update.Signed(File.ReadAllBytes(file), signature, open) && !Update.Signed("changed"u8.ToArray(), signature, open)
+                    && !Update.Signed(File.ReadAllBytes(file), signature, Update.Key) && !Update.Signed([], "no signature", open), "only a signed update is taken");
+            }
+            finally { Directory.Delete(keys, true); }
+        }
         Is(Update.SumMatches([1, 2, 3], Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(new byte[] { 1, 2, 3 })).ToLowerInvariant() + "  x.zip") && !Update.SumMatches([1], "00  x.zip"), "download sum");
         var swap = Directory.CreateTempSubdirectory("quackswap").FullName;
         try
@@ -534,6 +614,67 @@ static partial class SelfTest
             && !Plan.ValidOnWindows("..") && Plan.ValidOnWindows("João & co.txt"), "windows names");
     }
 
+    /// <summary>Copying and moving inside the device, and saving and installing an app as a set of parts.</summary>
+    static async Task OnDevice(string serial, Action<string> say)
+    {
+        var id = Guid.NewGuid().ToString("N")[..8];
+        // Two file systems: the card as apps see it, and the shell's own folder.
+        var (here, there) = ("/sdcard/_qd_" + id, "/data/local/tmp/_qd_" + id);
+        var local = Directory.CreateTempSubdirectory("quackdroid").FullName;
+        Task<string> Sh(string command) => Adb.Shell(serial, command);
+        async Task<bool> Fails(string command) { try { await Sh(command); return false; } catch (IOException) { return true; } }
+        try
+        {
+            await Sh($"mkdir -p {here}/a/sub {here}/b {there} && echo quack > {Adb.Q(here + "/a/sub/it's é.txt")}");
+            await Sh(Adb.PlaceCommand(here + "/a", here + "/b", "a", false));
+            await Sh($"[ -f {Adb.Q(here + "/b/a/sub/it's é.txt")} ] && [ -d {here}/a ]");
+            Is(await Fails(Adb.PlaceCommand(here + "/a", here + "/b", "a", false)), "never onto something");
+            await Sh(Adb.PlaceCommand(here + "/a", here + "/b", "a (2)", true));
+            await Sh($"[ -d '{here}/b/a (2)/sub' ] && [ ! -e {here}/a ]");
+            await Sh(Adb.PlaceCommand(here + "/b/a", there, "a", true));
+            await Sh($"[ -f {Adb.Q(there + "/a/sub/it's é.txt")} ] && [ ! -e {here}/b/a ]");
+            Is((await Sh($"ls -A {there}")).Trim() == "a", "no temporary folder left");
+            // A folder name is text, also where the shell's trap holds it.
+            var odd = here + "/o'$(kill -9 $$)`x` $HOME";
+            await Sh("mkdir " + Adb.Q(odd));
+            await Sh(Adb.PlaceCommand(here + "/b", odd, "b", false));
+            await Sh($"[ -d {Adb.Q(odd + "/b")} ]");
+            say("copy and move on the device ok");
+
+            // Uninstalling costs an app its data: only ever on an emulator.
+            if (!serial.StartsWith("emulator-")) return;
+            var user = await Apps.User(serial, default);
+            var all = await Apps.List(serial);
+            say($"user {user}, {all.Count} installed apps listed");
+            var package = all.Count > 0 ? all[0].Package : null;
+            if (package == null) return;
+            var saved = await Apps.Save(serial, package, local, _ => true, default);
+            // As a folder of parts, so that it goes in through an install session, also when it is one file.
+            if (File.Exists(saved))
+            {
+                var folder = Directory.CreateDirectory(Path.Combine(local, "parts")).FullName;
+                File.Move(saved, Path.Combine(folder, "base.apk"));
+                saved = folder;
+            }
+            await Adb.Install(serial, saved, default);
+            var zip = Path.Combine(local, "set.apks");
+            System.IO.Compression.ZipFile.CreateFromDirectory(saved, zip);
+            await Adb.Install(serial, zip, default);
+            Is((await Sh("ls /data/local/tmp/.quackadb-* 2>/dev/null; true")).Trim().Length == 0, "no parts left on the device");
+            say($"{package}: saved and installed again from a folder and from .apks");
+            await Apps.Uninstall(serial, package, default);
+            Is((await Apps.List(serial)).All(a => a.Package != package), "uninstalled");
+            await Adb.Install(serial, saved, default);
+            say("uninstalled and put back");
+        }
+        finally
+        {
+            try { await Sh($"rm -rf {here} {there}"); }
+            catch (IOException) { }
+            Directory.Delete(local, true);
+        }
+    }
+
     static async Task RoundTrip(string serial, Action<string> say)
     {
         Adb.Find();
@@ -546,6 +687,7 @@ static partial class SelfTest
             for (var i = 0; i < 5; i++) Is(await keys.Press("0"), "key helper press");
             say($"key helper: {clock.ElapsedMilliseconds / 5} ms a key");
         }
+        await OnDevice(serial, say);
         foreach (var card in (await Adb.Places(serial, [], default)).Select(x => x.Path))
         {
             var test = "_quackadb_test_" + Guid.NewGuid().ToString("N")[..8];
@@ -729,14 +871,21 @@ static partial class SelfTest
             await mixedQueue.Idle;
             Is(mixedQueue.Finished.TryDequeue(out result) && result.Problem && result.Message.Contains("bad: unreadable"), "failure reported");
             Is(Directory.GetFiles(Path.Combine(mixed, "M")).Length == 26, "the rest copied: " + result.Message);
-            // Everything failing stops after a few instead of trying them all.
+            // A destination that is gone stops after a few instead of trying them all.
             var tried = 0;
-            var dead = new Route(local, local, (f, t, ct) => { Interlocked.Increment(ref tried); throw new IOException("gone"); }, true);
-            result = await Run(await Plan.Prepare(dead, [many], Directory.CreateDirectory(Path.Combine(root, "dead")).FullName));
-            Is(result.Problem && tried < 10, "stops when everything fails: " + tried);
+            var lostDir = Path.Combine(root, "dead");
+            var dead = new Route(local, local, (f, t, ct) => { Interlocked.Increment(ref tried); if (Directory.Exists(lostDir)) Directory.Delete(lostDir, true); throw new IOException("gone"); }, true);
+            result = await Run(await Plan.Prepare(dead, [many], Directory.CreateDirectory(lostDir).FullName));
+            Is(result.Problem && tried < 10, "stops when the destination is gone: " + tried);
+            // Every copy failing while both ends answer: an end is put to it all the same.
+            tried = 0;
+            var broken = new Route(local, local, (f, t, ct) => { Interlocked.Increment(ref tried); throw new IOException("no"); }, true);
+            result = await Run(await Plan.Prepare(broken, [many], Directory.CreateDirectory(Path.Combine(root, "broken")).FullName));
+            Is(result.Problem && tried is >= 20 and < 25, "stops when everything keeps failing: " + tried);
             // The same for small files, which run several at once.
             tried = 0;
             var deadDir = Directory.CreateDirectory(Path.Combine(root, "dead2")).FullName;
+            lostDir = deadDir;
             mixedQueue.Add(await Plan.Prepare(dead, [many], deadDir));
             await mixedQueue.Idle;
             Is(mixedQueue.Finished.TryDequeue(out result) && result.Problem && tried < 10 && !mixedQueue.Busy, "stops small files too: " + tried);

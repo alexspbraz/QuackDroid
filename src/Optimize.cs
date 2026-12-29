@@ -69,10 +69,10 @@ static class Optimize
         new("com.miui.videoplayer", "Mi Video", L.T("Video player")),
         new("com.miui.player", "Mi Music", L.T("Music player")),
         new("com.miui.notes", "Notes", L.T("Notes kept in this app"), OwnData: true),
-        new("com.miui.calculator", "Calculator", ""),
+        new("com.miui.calculator", L.T("Calculator"), ""),
         new("com.miui.compass", "Compass", ""),
         new("com.miui.fm", "FM Radio", ""),
-        new("com.miui.screenrecorder", "Screen Recorder", L.T("Recording the screen on the phone")),
+        new("com.miui.screenrecorder", L.T("Screen Recorder"), L.T("Recording the screen on the phone")),
         new("com.xiaomi.scanner", "Scanner", L.T("Scanning codes and documents")),
     ];
 
@@ -123,7 +123,7 @@ static class Optimize
         Installer("com.aura.oobe.motorola", "AppCloud"),
         Installer("com.motorola.brapps", "Motorola Apps"),
         Ads("com.motorola.ccc.notification", "Motorola Notifications"),
-        Extra("com.motorola.demo", "Demo mode"),
+        Extra("com.motorola.demo", L.T("Demo mode")),
         new("com.motorola.genie", "Device Help", L.T("Motorola help and hardware checks")),
         new("com.motorola.help", "Moto Help", L.T("Motorola help and hardware checks")),
         new("com.motorola.gamemode", "Gametime", L.T("Game mode")),
@@ -147,7 +147,7 @@ static class Optimize
         new("com.bbk.cloud", "vivoCloud", L.T("Cloud backup from the maker")),
         new("com.vivo.voicewakeup", "Voice wake-up", L.T("Voice assistant")),
         new("com.vivo.compass", "Compass", ""),
-        new("com.vivo.weather", "Weather", ""),
+        new("com.vivo.weather", L.T("Weather"), ""),
     ];
 
     static List<Bloat> Huawei() =>
@@ -172,7 +172,7 @@ static class Optimize
         new("com.huawei.intelligent", "Huawei Assistant", L.T("News page left of the home screen")),
         new("com.huawei.health", "Huawei Health", L.T("Step and health tracking"), OwnData: true),
         new("com.hihonor.notepad", "Notepad", L.T("Notes kept in this app"), OwnData: true),
-        new("com.hihonor.calculator", "Calculator", ""),
+        new("com.hihonor.calculator", L.T("Calculator"), ""),
         new("com.hihonor.compass", "Compass", ""),
         new("com.huawei.compass", "Compass", ""),
         new("com.hihonor.android.fmradio", "FM Radio", ""),
@@ -195,7 +195,7 @@ static class Optimize
         new("com.transsion.magicshow", "Video player", ""),
         new("com.infinix.xshare", "XShare", L.T("Sharing files with other phones")),
         new("com.transsion.phonemaster", "Phone Master", ""),
-        new("com.transsion.calculator", "Calculator", ""),
+        new("com.transsion.calculator", L.T("Calculator"), ""),
     ];
 
     static List<Bloat> Sony() =>
@@ -207,7 +207,7 @@ static class Optimize
         Extra("com.sonymobile.retaildemo", "Retail demo"),
         Extra("com.sonymobile.getmore.client", "Xperia Tips"),
         Extra("com.sonyericsson.xhs", "Xperia Lounge"),
-        new("com.sonymobile.xperiaweather", "Weather", ""),
+        new("com.sonymobile.xperiaweather", L.T("Weather"), ""),
         new("com.sonymobile.xperiatransfermobile", "Xperia Transfer", L.T("Sharing files with other phones")),
         new("com.sonyericsson.fmradio", "FM Radio", ""),
     ];
@@ -219,9 +219,9 @@ static class Optimize
         Data("com.asus.openbeta2", "Beta program"),
         Data("com.asus.sysmonitor", "Device Health"),
         Extra("com.asus.tips", "Tips"),
-        Extra("com.asus.livedemoservice", "Demo mode"),
+        Extra("com.asus.livedemoservice", L.T("Demo mode")),
         new("com.asus.weathertime", "ASUS Weather", ""),
-        new("com.asus.calculator", "Calculator", ""),
+        new("com.asus.calculator", L.T("Calculator"), ""),
         new("com.asus.soundrecorder", "Sound Recorder", ""),
         new("com.asus.ia.asusapp", "MyASUS", L.T("Support from the maker")),
     ];
@@ -260,7 +260,7 @@ static class Optimize
     static List<Bloat> Tcl() =>
     [
         Installer("com.tct.tctsmartapprecommend", "Smart App Recommend"),
-        Extra("com.tct.retaildemo", "Demo mode"),
+        Extra("com.tct.retaildemo", L.T("Demo mode")),
         Extra("com.tct.usercare", "Support Center"),
         Extra("com.tcl.usercare", "Support Center"),
         new("com.tct.android.browser", "Browser", L.T("Web browser")),
@@ -288,7 +288,7 @@ static class Optimize
         new("cn.nubia.cloud", "nubia Cloud", L.T("Cloud backup from the maker")),
         new("com.zte.videoplayer", "Video Player", L.T("Video player")),
         new("com.zte.assistant", "Voice Assistant", L.T("Voice assistant")),
-        new("com.zte.weather", "Weather", ""),
+        new("com.zte.weather", L.T("Weather"), ""),
     ];
 
     // A TV gets this list alone, whoever made it. Never here: home screens (but see the guard in Parse), remote pairing, setup, casting.
@@ -456,6 +456,7 @@ static class Optimize
 
     public const string AdBlocker = "dns.adguard-dns.com";
     const string Armed = "/data/local/tmp/.quack-dns";
+    const string Before = "/data/local/tmp/.quack-dns-before";
 
     /// <summary>Holds the device to the ad-blocking DNS, or lets it choose again. A network that blocks it would leave the device
     /// without any names, and some have no menu to undo that: so a lookup is tried, and what was there comes back when it fails.</summary>
@@ -473,7 +474,10 @@ static class Optimize
         // Changes are not cancelled: a killed adb leaves the command running, and it could land after what undoes it.
         if (!on)
         {
-            await Send(Set("private_dns_mode", "null") + " && " + Set("private_dns_specifier", "null"), default);
+            // What was set before this app turned it on, if it was this app.
+            var (_, was) = await Do(serial, "cat " + Before + " 2>/dev/null", "", default);
+            var (mode, name) = was.Split((char[])null, StringSplitOptions.RemoveEmptyEntries) is [var m, var n] && (n != AdBlocker || m != "hostname") ? (m, n) : ("null", "null");
+            await Send(Set("private_dns_specifier", name) + " && " + Set("private_dns_mode", mode) + " && rm -f " + Before, default);
             return;
         }
         var restore = Set("private_dns_specifier", before.Dns) + "; " + Set("private_dns_mode", before.DnsMode);
@@ -487,8 +491,12 @@ static class Optimize
             await Send(timer + " && " + Set("private_dns_specifier", AdBlocker) + " && " + Set("private_dns_mode", "hostname"), default);
             // A name never asked before, so the device's cache cannot answer for a DNS that does not work: these two services
             // answer for any label. The first wait lets the device take the setting up.
-            works = (await Do(serial, "sleep 4; for n in sslip.io nip.io sslip.io nip.io; do ping -c 1 -W 2 q$RANDOM$RANDOM.1.1.1.1.$n 2>&1 | grep -q '^PING' && echo resolved && break; sleep 2; done", "resolved", ct)).Ok;
-            if (works) await Send("rm -f " + Armed, default);
+            // Well inside the minute: a check that ends after the device's own undo would report the old DNS as working.
+            using var quick = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            quick.CancelAfter(40000);
+            try { works = (await Do(serial, "sleep 4; for n in sslip.io nip.io sslip.io nip.io; do ping -c 1 -W 2 q$RANDOM$RANDOM.1.1.1.1.$n 2>&1 | grep -q '^PING' && echo resolved && break; sleep 2; done", "resolved", quick.Token)).Ok; }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+            if (works) await Send("rm -f " + Armed + ((before.DnsMode + before.Dns).All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-') ? $" && echo {before.DnsMode} {before.Dns} > {Before}" : ""), default);
         }
         finally
         {

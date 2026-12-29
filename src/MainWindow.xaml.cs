@@ -94,6 +94,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     public FilePane PcPane => Pc;
     public FilePane PhonePane => Phone;
+    public ICommand PcCopy { get; }
+    public ICommand PcPaste { get; }
+    public ICommand PhoneCopy { get; }
+    public ICommand PhoneCut { get; }
+    public ICommand PhonePaste { get; }
     public ICommand CopyToDevice { get; }
     public ICommand CopyToPc { get; }
     public ICommand UploadFiles { get; }
@@ -154,11 +159,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         NewFolder = Do(MakeFolder, () => Still() && InDevice(), () => Phone);
         Rename = Do(RenameChosen, () => Still() && InDevice() && Phone.Files.SelectedItems.Count == 1, () => Phone);
         Delete = Do(DeleteChosen, () => Still() && InDevice() && Phone.Files.SelectedItems.Count > 0, () => Phone);
-        Install = Do(() => InstallApks(Pc.ChosenPaths), () => Idle() && Pc.Dir.Length > 0 && Pc.Chosen is { Count: > 0 } c && c.All(x => !x.IsDir && Adb.IsApk(x.Name)), () => Pc);
+        Install = Do(() => InstallApks(Pc.ChosenPaths), () => Idle() && Pc.Dir.Length > 0 && Pc.Chosen is { Count: > 0 } c
+            && (c.All(x => !x.IsDir && Adb.IsApk(x.Name)) || c is [{ IsDir: true } app] && File.Exists(Path.Combine(Pc.Dir, app.Name, "base.apk"))), () => Pc);
         bool InFolder() => !working && !closing && !queue.Busy && Pc.Dir.Length > 0;
         PcNewFolder = Do(MakePcFolder, InFolder, () => Pc);
         PcRename = Do(RenamePc, () => InFolder() && Pc.Files.SelectedItems.Count == 1, () => Pc);
         PcDelete = Do(DeletePc, () => InFolder() && Pc.Files.SelectedItems.Count > 0, () => Pc);
+        PcCopy = Do(() => Hold(Pc, false), () => Pc.Dir.Length > 0 && Pc.Files.SelectedItems.Count > 0, () => Pc);
+        PhoneCopy = Do(() => Hold(Phone, false), () => InDevice() && Phone.Files.SelectedItems.Count > 0, () => Phone);
+        PhoneCut = Do(() => Hold(Phone, true), () => Still() && InDevice() && Phone.Files.SelectedItems.Count > 0, () => Phone);
+        PcPaste = Do(() => Paste(Pc), () => !clip.Phone || clip.Serial == null ? false : InDevice() && Pc.Dir.Length > 0, () => Pc);
+        PhonePaste = Do(() => Paste(Phone), () => clip.Paths != null && InDevice(), () => Phone);
         ToggleThumbnails = new Command(async () =>
         {
             settings.Thumbnails = !settings.Thumbnails;
@@ -191,13 +202,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         // The buttons sit inside a pane but belong to the window.
         ((FrameworkElement)Pc.Tools).DataContext = ((FrameworkElement)Phone.Tools).DataContext = this;
 
-        Pc.Heading("\uE7F4", L.T("This PC"), Environment.MachineName, false);
+        Pc.Heading("\uE7F4", L.T("This PC"), "", false);
         Phone.Heading("\uE8EA", L.T("Android device"), "", true);
         Pc.Pins = b => ShowPins(b, Pc, false);
         Phone.Pins = b => ShowPins(b, Phone, true);
         Pc.Takeaway = path => Takeaway(Pc, false, path);
         Phone.Takeaway = path => Takeaway(Phone, true, path);
         Phone.PickStore = OpenStore;
+        Pc.SearchFor = async text => await Act(() => Search(Pc, text), Pc);
+        Phone.SearchFor = async text => { if (InDevice() && Serial != null) await Act(() => Search(Phone, text), Phone); };
+        PreviewKeyDown += SwitchKeys;
         IEnumerable<(string, string)> Pinned(bool device) => settings.Favourites.Where(f => f.OnDevice == device).Select(f => (f.Name, f.Path));
         Pc.Shortcuts = () => BuiltIn(false).Where(x => !IsHidden(false, x.Path)).Select(x => (x.Label, x.Path)).Concat(Pinned(false));
         Phone.Shortcuts = () => BuiltIn(true).Where(x => !IsHidden(true, x.Path)).Concat(Pinned(true).Where(x => Folders.Present(x.Item2, places)));
@@ -223,7 +237,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         };
         AppList.MayChange = NotWhileCopying;
         AppList.Run = work => Act(() => work(Token), Phone);
-        AppList.InstallButton.Command = InstallApk;
+        AppList.InstallButton.Command = AppList.InstallTop.Command = InstallApk;
         AppList.Mine = () => settings.MyApps;
         AppList.KeepMine = list => { settings.MyApps = list; Store(); };
         AppList.Install = (file, from) => InstallApks([file], from);
@@ -231,6 +245,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         Pc.Idle = Phone.Idle = FilesIdle;
         Pc.Run = run => Act(run, Pc);
+        Pc.OpenFile = OpenOnPc;
         // Off the window's thread: a sleeping disk or a lost network drive can take seconds.
         Pc.List = d =>
         {
@@ -265,7 +280,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         Pc.Widths = settings.PcColumns;
         Phone.Widths = settings.DeviceColumns;
         Pc.Setup(L.T("Files on this PC"), Menu("PcMenu"), new(PcDelete, Key.Delete, ModifierKeys.None), new(PcRename, Key.F2, ModifierKeys.None),
-            new(PcNewFolder, Key.N, ModifierKeys.Control | ModifierKeys.Shift));
+            new(PcNewFolder, Key.N, ModifierKeys.Control | ModifierKeys.Shift),
+            new(PcCopy, Key.C, ModifierKeys.Control), new(PcPaste, Key.V, ModifierKeys.Control));
 
         Phone.Run = run => Act(run, Phone);
         Phone.List = d => Drive is not { } drive ? throw new IOException(L.T("No device is connected.")) : d == Folders.Drives ? Task.FromResult(Folders.List(places)) : Opening(drive.List(d, Token));
@@ -274,7 +290,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         Phone.Describe = (dir, x) => Folders.Describe(dir, x, places);
         Phone.Join = (d, n) => Folders.Join(d, n, places);
         Phone.CrumbsOf = PhoneCrumbs;
-        Phone.OpenFile = DownloadChosen;
+        Phone.OpenFile = OpenFromDevice;
         Phone.Refreshing = LoadPlaces;
         Phone.EmptyHint = L.T("Drop files here to copy them to the device");
         Phone.Drag = items =>
@@ -287,10 +303,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         Phone.Accepts = data => data.GetDataPresent(DataFormats.FileDrop) && InDevice() && !busy ? L.T("Copy to {0}", PhoneCrumbs(Phone.Dir)[^1].Label) : null;
         Phone.Take = data => data.GetData(DataFormats.FileDrop) is string[] files ? () => Upload(files) : null;
         Phone.Setup(L.T("Files on the device"), Menu("PhoneMenu"), new(Delete, Key.Delete, ModifierKeys.None), new(Rename, Key.F2, ModifierKeys.None),
-            new(NewFolder, Key.N, ModifierKeys.Control | ModifierKeys.Shift));
+            new(NewFolder, Key.N, ModifierKeys.Control | ModifierKeys.Shift),
+            new(PhoneCopy, Key.C, ModifierKeys.Control), new(PhoneCut, Key.X, ModifierKeys.Control), new(PhonePaste, Key.V, ModifierKeys.Control));
 
         // Nobody sees a minimized window; devices catch up within two seconds of coming back, storages within six.
-        poll.Tick += async (_, _) => { if (busy || closing) { await LetGoOfPhonesThatLeft(); return; } if (WindowState == WindowState.Minimized) return; await FindDevices(); if (DateTime.Now < lostUntil) ReconnectLost(); };
+        poll.Tick += async (_, _) => { if (busy || closing) { await LetGoOfPhonesThatLeft(); return; } if (WindowState == WindowState.Minimized) { if (queue.Busy) await LetGoOfPhonesThatLeft(); return; } await FindDevices(); if (DateTime.Now < lostUntil) ReconnectLost(); };
         forget.Tick += (_, _) => { forget.Stop(); if (Status.Text == news) Status.Text = ""; };
         watch.Tick += async (_, _) => { ShowCopy(); await ShowFinished(); };
         PlaceWindow();
@@ -373,127 +390,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         settings.Save(Settings.Default);
     }
 
-    // ---- Search, sizes, favourites ----
-
-    async Task Search(FilePane pane)
-    {
-        var (serial, dir, phone) = (Serial, pane.Dir, pane == Phone);
-        var window = new SearchWindow(this, pane.CrumbsOf(dir)[^1].Label, (text, ct) => phone
-            ? Extras.SearchDevice(serial, dir, text, ct)
-            : Task.Run(() => Extras.SearchPc(dir, text, ct), ct));
-        if (window.ShowDialog() != true) return;
-        // Not ParentOf: that stops at the top of a storage, which can itself be what was found.
-        await pane.Go(phone ? Adb.Parent(window.Picked) : LocalFiles.Parent(window.Picked));
-        pane.Select(phone ? window.Picked[(window.Picked.LastIndexOf('/') + 1)..] : Path.GetFileName(window.Picked));
-    }
-
-    async Task AddUp(FilePane pane)
-    {
-        var (serial, dir, ct) = (Serial, pane.Dir, Token);
-        var names = pane.Files.Items.Cast<Row>().Where(x => x.Entry.IsDir).Select(x => x.Name).ToList();
-        Dictionary<string, long> sizes = [];
-        try
-        {
-            for (var i = 0; i < names.Count; i++)
-            {
-                ShowWork(true, L.T("Adding up {0}", names[i]), L.T("{0} of {1}", i + 1, names.Count), (double)i / names.Count);
-                var path = pane.Join(dir, names[i]);
-                long? size = null;
-                if (pane == Phone) size = await Extras.DeviceSize(serial, path, ct);
-                else
-                    try { size = await Task.Run(() => Extras.PcSize(path, ct), ct).WaitAsync(ct); }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-                if (size != null) sizes[names[i]] = size.Value;
-            }
-        }
-        // Cancelled: what was added up so far is still worth showing.
-        finally { if (pane.Dir == dir) pane.ShowSizes(sizes); }
-    }
-
-    Task Pin(Favourite f)
-    {
-        if (!settings.Favourites.Contains(f)) settings.Favourites.Add(f);
-        Store();
-        Status.Text = L.T("Pinned {0}", f.Name);
-        (f.OnDevice ? Phone : Pc).ShowShortcuts();
-        return Task.CompletedTask;
-    }
-
-    /// <summary>A share that has no drive letter: the list of drives cannot show it, so it is pinned once opened.</summary>
-    async Task OpenShare()
-    {
-        if (Dialog.AskName(this, L.T("Network folder, like \\\\server\\share"), "", L.T("Open")) is not { } typed) return;
-        typed = typed.Trim(' ', '"').TrimEnd('\\');
-        if (LocalFiles.ShareRoot(typed) == null) throw new IOException(L.T("Type the server and the shared folder, like \\\\server\\share."));
-        await Pc.Go(typed);
-        await Pin(new(Pc.Dir, false));
-    }
-
-    // The device's common folders repeat on each storage: hidden once, hidden on all.
-    static Favourite HiddenAs(bool onDevice, string path) => new(onDevice ? path[(path.LastIndexOf('/') + 1)..] : path, onDevice);
-
-    bool IsHidden(bool onDevice, string path) => settings.Hidden.Contains(HiddenAs(onDevice, path));
-
-    IEnumerable<(string Label, string Path)> BuiltIn(bool onDevice) => onDevice ? Folders.Shortcuts(Phone.Dir, places, common) : pcFolders;
-
-    (string, Action) Takeaway(FilePane pane, bool onDevice, string path)
-    {
-        void Done() { Store(); pane.ShowShortcuts(); }
-        var cases = onDevice ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-        var pin = settings.Favourites.FirstOrDefault(f => f.OnDevice == onDevice && f.Path.Equals(path, cases));
-        // A pinned built-in folder has one button for both, so one step has to take it away.
-        var builtIn = BuiltIn(onDevice).Any(x => x.Path.Equals(path, cases));
-        return (builtIn ? L.T("Hide") : L.T("Unpin"), () =>
-        {
-            settings.Favourites.Remove(pin);
-            if (builtIn) settings.Hidden.Add(HiddenAs(onDevice, path));
-            Done();
-        });
-    }
-
-    void ShowPins(UIElement button, FilePane pane, bool onDevice)
-    {
-        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        // A TextBlock header: an underscore in a folder name is not a shortcut key.
-        MenuItem Item(ItemsControl into, string text, Action click)
-        {
-            var item = new MenuItem { Header = new TextBlock { Text = text } };
-            if (click != null) item.Click += (_, _) => click();
-            into.Items.Add(item);
-            return item;
-        }
-        foreach (var x in pane.Overflow) Item(menu, x.Label, async () => await Act(() => pane.Go(x.Path), pane));
-        if (!onDevice) Item(menu, L.T("Open network folder…"), async () => await Act(OpenShare, pane));
-        if (menu.Items.Count > 0) menu.Items.Add(new Separator());
-        var here = new Favourite(pane.Dir, onDevice);
-        var pins = settings.Favourites.Where(f => f.OnDevice == onDevice).ToList();
-        if (pane.Dir.Length > 0 && !pins.Contains(here)) Item(menu, L.T("Pin this folder"), () => Pin(here));
-        if (pins.Count > 0 && menu.Items.Count > 0 && menu.Items[^1] is not Separator) menu.Items.Add(new Separator());
-        foreach (var f in pins)
-            Item(menu, f.Path, async () => await Act(() => pane.Go(f.Path), pane));
-        if (pins.Count > 0)
-        {
-            menu.Items.Add(new Separator());
-            var unpin = Item(menu, L.T("Unpin"), null);
-            foreach (var f in pins) Item(unpin, f.Path, () => { settings.Favourites.Remove(f); Store(); pane.ShowShortcuts(); });
-        }
-        // A built-in button there is no room for cannot be right-clicked.
-        var builtIns = BuiltIn(onDevice).Select(x => x.Path).ToHashSet();
-        var cramped = pane.Overflow.Where(x => builtIns.Contains(x.Path)).ToList();
-        if (cramped.Count > 0)
-        {
-            if (menu.Items.Count > 0 && menu.Items[^1] is not Separator) menu.Items.Add(new Separator());
-            var hide = Item(menu, L.T("Hide"), null);
-            foreach (var x in cramped) Item(hide, x.Label, Takeaway(pane, onDevice, x.Path).Item2);
-        }
-        if (settings.Hidden.Any(f => f.OnDevice == onDevice))
-            Item(menu, L.T("Show hidden folders"), () => { settings.Hidden.RemoveAll(f => f.OnDevice == onDevice); Store(); pane.ShowShortcuts(); });
-        // On the list of drives there is nothing to pin: a button that does nothing looks broken.
-        if (menu.Items.Count > 0 && menu.Items[^1] is Separator) menu.Items.RemoveAt(menu.Items.Count - 1);
-        if (menu.Items.Count == 0) Item(menu, L.T("No pinned folders yet"), null).IsEnabled = false;
-        menu.IsOpen = true;
-    }
-
     // ---- Pages ----
 
     RadioButton Nav(string page) => page switch
@@ -507,6 +403,22 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         settings.Page = ((RadioButton)sender).Name[3..];
         ShowPage();
         await OpenPage();
+    }
+
+    void LogsClicked(object sender, RoutedEventArgs e) => NavLogs.IsChecked = true;
+
+    /// <summary>Ctrl+1 to Ctrl+7 open the pages; F6 goes to the other file list.</summary>
+    void SwitchKeys(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F6 && Browser.IsVisible)
+        {
+            (Pc.ListFocused ? Phone : Pc).FocusList();
+            e.Handled = true;
+            return;
+        }
+        if (Keyboard.Modifiers != ModifierKeys.Control || e.Key - Key.D1 is not (>= 0 and < 7 and var i)) return;
+        new[] { NavHome, NavFiles, NavApps, NavOptimize, NavScreen, NavDevice, NavSettings }[i].IsChecked = true;
+        e.Handled = true;
     }
 
     void StripClicked(object sender, MouseButtonEventArgs e) => NavFiles.IsChecked = true;
@@ -675,6 +587,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         await queue.Idle;
         // An item being deleted or uninstalled is finished, not cut off halfway, and unfinished files are removed.
         // WhenAny: its failure is shown elsewhere.
+        if (await Task.WhenAny(current, Task.Delay(15000)) != current) MtpSide.LeaveAllBut([]);
         await Task.WhenAny(current);
         if (recording.Remote != null)
         {
@@ -692,378 +605,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             if (r.Problem) Dialog.Tell(this, L.T("A copy did not finish"), r.Message);
         closed = true;
         Close();
-    }
-
-    // ---- Device ----
-
-    async Task Start()
-    {
-        ShowNotice(L.T("Starting adb"), "", [], null, null);
-        if (await Task.Run(Adb.Find) == null)
-        {
-            // A phone set to "File transfer" needs no adb: keep looking for one.
-            poll.Start();
-#if DEBUG
-            if (Adb.Fake == null || Demo.State == "noadb")
-#endif
-            {
-                ShowAdbMissing();
-                return;
-            }
-        }
-        try
-        {
-            await Task.Run(Adb.StartServer);
-            ShowDevice();
-            await FindDevices();
-            // After a moment: adb may find them by itself, and they would be listed twice.
-            (searchFrom, lostUntil) = (DateTime.Now.AddSeconds(2), DateTime.Now.AddSeconds(30));
-            poll.Start();
-        }
-        catch (Exception ex)
-        {
-            ShowNotice(L.T("adb did not start"), ex.Message, [], L.T("Try again"), Start);
-            poll.Start();
-        }
-    }
-
-    bool adbInstallTried;
-
-    void ShowAdbMissing()
-    {
-        var about = L.T("QuackDroid needs adb, a free tool from Google.");
-        // Once: if winget did not manage it, the steps by hand are what is left.
-        if (File.Exists(Mirror.Winget) && !adbInstallTried)
-        {
-            ShowNotice(L.T("adb is missing"), about + " " + L.T("QuackDroid can install it with Windows’ own installer (winget)."), [], L.T("Install adb"), InstallAdb);
-            AddNoticeLink(L.T("Do it by hand"), async () => { adbInstallTried = true; await Start(); });
-            return;
-        }
-        ShowNotice(L.T("adb is missing"), about,
-            [L.T("Download “SDK Platform-Tools for Windows” and unzip it."), L.T("Put the platform-tools folder in {0}", AppContext.BaseDirectory.TrimEnd('\\')), L.T("Press “Try again”.")],
-            L.T("Try again"), Start);
-        if (File.Exists(Mirror.Winget)) AddNoticeLink(L.T("Install adb"), async () => await InstallAdb());
-        AddNoticeLink(L.T("Open the download page"), () => Process.Start(new ProcessStartInfo("https://developer.android.com/tools/releases/platform-tools") { UseShellExecute = true }));
-    }
-
-    void AddNoticeLink(string text, Action click)
-    {
-        NoticeText.Inlines.Add(" ");
-        var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(text));
-        link.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Ink");
-        link.Click += (_, _) => click();
-        NoticeText.Inlines.Add(link);
-    }
-
-    async Task InstallAdb()
-    {
-        if (busy) return;
-        adbInstallTried = true;
-        ShowNotice(L.T("Installing adb"), L.T("Follow the window that opened."), [], null, null);
-        // Blocked or broken on this PC: the steps by hand come next.
-        await Guard(async () =>
-        {
-            ShowWork(true, L.T("Installing adb"));
-            try { await Mirror.Install(Token, "Google.PlatformTools"); } catch (System.ComponentModel.Win32Exception) { }
-        });
-        if (!closing) await Start();
-    }
-
-    /// <summary>Shows the file browser, or what to do when there is no usable device.</summary>
-    void ShowDevice()
-    {
-        WifiButton.Visibility = device == null ? Visibility.Collapsed : Visibility.Visible;
-        ShowFooter();
-        AppList.Forget();
-        Optimizer.Forget();
-        Phone.Heading("\uE8EA", device?.Model ?? L.T("Android device"), "", true);
-        HomeName.Text = DeviceName.Text = device?.Model;
-        HomeFacts.Text = "";
-        Facts.ItemsSource = facts = [];
-        BatteryCard.Visibility = Visibility.Collapsed;
-        DisconnectButton.Visibility = device?.Wireless == true ? Visibility.Visible : Visibility.Collapsed;
-        Places.ItemsSource = DevicePlaces.ItemsSource = null;
-        Phone.ShowStores(null);
-        ShowPage();
-        remote?.Follow(Serial, device?.Model);
-        if (Serial != null) return;
-        if (device == null && Adb.Exe == null && !Faked) ShowAdbMissing();
-        else if (device == null)
-        {
-            ShowNotice(L.T("Connect an Android device"), L.T("Looking for devices…") + "\n" + L.T("Without USB debugging: unlock the phone and choose “File transfer”."), [], null, null);
-            NoticeCards.Visibility = Visibility.Visible;
-        }
-        else if (locked)
-            ShowNotice(L.T("Unlock the device"), L.T("Then choose “File transfer” again, or plug it in again."), [], null, null);
-        else if (device.Mtp && !device.NotAllowed && Adb.Exe == null && !Faked) ShowAdbMissing();
-        else if (device.Mtp && !device.NotAllowed)
-            ShowNotice(L.T("This needs USB debugging"), L.T("Turn on USB debugging in Developer options."), [], null, null);
-        else if (device.State == "unauthorized" || device.NotAllowed)
-        {
-            ShowNotice(device.Model == device.Serial ? L.T("Allow this PC on the device") : L.T("Allow this PC on {0}", device.Model), L.T("The device is connected and waiting for your permission."),
-                [L.T("Unlock the device."), L.T("Accept “Allow USB debugging”. Tick “Always allow” to skip this next time.")], null, null);
-            NoticeHint.Visibility = NoticePhone.Visibility = Visibility.Visible;
-        }
-        else
-            ShowNotice(L.T("The device is not answering"), L.T("adb reports it as “{0}”.", device.State),
-                [L.T("Unlock the device and check the cable or the Wi-Fi."), L.T("Turn USB or Wireless debugging off and on again.")], null, null);
-    }
-
-    void ShowNotice(string title, string text, string[] steps, string button, Func<Task> action)
-    {
-        ShowPage();
-        NoticeTitle.Text = title;
-        NoticeText.Text = text;
-        NoticeSteps.ItemsSource = steps.Select((x, i) => new Step(i + 1, x));
-        NoticeButton.Content = button;
-        NoticeButton.Visibility = button == null ? Visibility.Collapsed : Visibility.Visible;
-        NoticeCards.Visibility = NoticeHint.Visibility = NoticePhone.Visibility = Visibility.Collapsed;
-        noticeAction = action;
-    }
-
-    async void NoticeClicked(object sender, RoutedEventArgs e) => await noticeAction();
-
-    async Task FindDevices(string prefer = null)
-    {
-        if (busy || polling || closing) return;
-        polling = true;
-        try
-        {
-            List<Device> found = [], all = [];
-            Exception broken = null;
-            prefer ??= device?.Serial;
-            try
-            {
-                if (Adb.Exe != null || Faked)
-                {
-                    found = all = await Adb.Devices();
-                    (found, prefer) = Reconnect.Once(all, await Reconnect.Pairs(all), prefer);
-                }
-            }
-            catch (Exception ex) { broken = ex; }
-            found = await WithMtp(found, Adb.Exe != null && broken == null);
-            // A phone on File transfer still shows when adb does not work.
-            if (broken != null && !found.Any(d => d.Mtp)) throw broken;
-            if (busy || closing) return;
-            if (pollFailed && !copyFailed) ErrorBar.Visibility = Visibility.Collapsed;
-            pollFailed = false;
-            var next = found.Find(d => d.Serial == prefer) ?? found.Find(d => d.Serial == device?.Serial) ?? found.Find(d => Mtp.SamePhone(device, d)) ?? found.Find(d => d.Ready) ?? found.FirstOrDefault();
-            // Only one that worked: a failed attempt is listed for a moment too. Wireless debugging being turned off and on takes a while.
-            if (Devices.Items.Cast<Device>().Any(d => d.Wireless && d.Ready && !all.Any(f => f.Serial == d.Serial && f.State != "offline")))
-                (searchFrom, lostUntil) = (DateTime.Now.AddSeconds(5), DateTime.Now.AddMinutes(2));
-            if (!found.SequenceEqual(Devices.Items.Cast<Device>()) || next != device)
-            {
-                updating = true;
-                Devices.ItemsSource = found;
-                Devices.SelectedItem = next;
-                updating = false;
-            }
-            Devices.Visibility = found.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            // Only a real change reloads: another device coming or going must not move the user.
-            if (next != device && next?.Same(device) != true) await UseDevice(next);
-            else
-            {
-                device = next;
-                await CheckStorages();
-            }
-        }
-        catch (Exception ex) { if (!pollFailed) ShowError(ex.Message); pollFailed = true; }
-        finally { polling = false; }
-    }
-
-    static bool Faked =>
-#if DEBUG
-        Adb.Fake != null;
-#else
-        false;
-#endif
-
-    // The serial number behind each network address, asked once.
-    readonly Dictionary<string, string> numbers = [];
-
-    List<MtpDevice> lastMtp = [];
-    Task<List<MtpDevice>> listing;
-    readonly Dictionary<string, DateTime> mtpSince = [];
-
-    /// <summary>Also asked while busy or closing: an unplug is what frees a window waiting on a phone that stopped answering.</summary>
-    async Task LetGoOfPhonesThatLeft()
-    {
-        listing ??= Task.Run(Mtp.Devices);
-        try
-        {
-            lastMtp = await listing.WaitAsync(TimeSpan.FromSeconds(5));
-            listing = null;
-            MtpSide.LeaveAllBut(lastMtp.Select(d => d.Id));
-        }
-        catch (TimeoutException) { } // asked again, not a second time beside it
-        catch (Exception) { listing = null; }
-    }
-
-    /// <summary>Adds the phones that are only reachable as "File transfer".</summary>
-    async Task<List<Device>> WithMtp(List<Device> found, bool adbRunning)
-    {
-        // Nothing here may stop adb's devices showing. A driver that hangs or fails leaves the last answer.
-        await LetGoOfPhonesThatLeft();
-        var mtp = Mtp.Settled(lastMtp, found, adbRunning, mtpSince, DateTime.Now);
-        if (mtp.Count == 0) return found;
-        foreach (var d in mtp) mtpSerials[d.Id] = d.UsbSerial;
-        List<string> wireless = [];
-        foreach (var d in found.Where(d => d.Ready && d.Wireless))
-            try
-            {
-                if (!numbers.TryGetValue(d.Serial, out var number)) numbers[d.Serial] = number = (await Adb.Quick(d.Serial, "getprop ro.serialno", default)).Trim();
-                wireless.Add(number);
-            }
-            catch (Exception ex) when (ex is IOException or Win32Exception or OperationCanceledException) { }
-        return Mtp.Merge(found, mtp, wireless);
-    }
-
-    /// <summary>Quietly, for remembered network devices that are not there: at start, when one drops, and on coming back to the window.</summary>
-    async void ReconnectLost()
-    {
-#if DEBUG
-        if (Adb.Fake != null) return;
-#endif
-        // Not while a dialog is open: it may be connecting the same device.
-        if (Adb.Exe == null || search != null || busy || closing || !poll.IsEnabled || settings.Network.Count == 0 || DialogOpen || DateTime.Now < searchFrom) return;
-        var dropped = DateTime.Now < lostUntil;
-        using var stopped = search = new CancellationTokenSource();
-        try
-        {
-            foreach (var address in settings.Network.ToList())
-            {
-                if (closing || stopped.IsCancellationRequested) return;
-                // Each its own time: one slow device must not cost the others their turn.
-                using var limit = CancellationTokenSource.CreateLinkedTokenSource(stopped.Token);
-                limit.CancelAfter(TimeSpan.FromMinutes(1));
-                string now = null;
-                try { now = await Reconnect.Back(address, dropped, limit.Token); }
-                catch (Exception ex) when (ex is IOException or Win32Exception or OperationCanceledException) { }
-                if (now == null) continue;
-                lostUntil = default;
-                if (now != address)
-                {
-                    settings.Network = Reconnect.Remember(settings.Network, now);
-                    Store();
-                }
-                await FindDevices();
-            }
-        }
-        finally
-        {
-            searchFrom = DateTime.Now.AddSeconds(dropped ? 10 : 20);
-            search = null;
-        }
-    }
-
-    int checks;
-
-    /// <summary>A card or drive plugged in or pulled out shows by itself. At every third look: "sm" starts a whole Java program on the device.</summary>
-    async Task CheckStorages()
-    {
-        // A locked phone: look again until it shows its storage.
-        if (device is { Mtp: true, Ready: true } waiting && (locked || places.Count == 0) && !busy && !queue.Busy && ++checks % 3 == 0)
-        {
-            try
-            {
-                // A phone that does not answer must not stop the looking for devices.
-                using var limit = new CancellationTokenSource(10_000);
-                if ((await new MtpFiles(waiting.Serial["mtp:".Length..]).Places([], limit.Token)).Count > 0 && waiting == device) await UseDevice(waiting);
-            }
-            catch (Exception ex) when (ex is IOException or OperationCanceledException) { }
-            return;
-        }
-        if (Serial is not { } serial || busy || places.Count == 0 || ++checks % 3 != 0) return;
-        List<Place> now;
-        try { now = await Adb.Volumes(serial); }
-        catch (IOException) { return; }
-        if (busy || serial != Serial || now.Select(p => p.Path).ToHashSet().SetEquals(places.Skip(1).Select(p => p.Path))) return;
-        await Guard(LoadPlaces);
-    }
-
-    async void DeviceChosen(object sender, SelectionChangedEventArgs e)
-    {
-        if (updating || Devices.SelectedItem as Device == device) return;
-        if (busy)
-        {
-            updating = true;
-            Devices.SelectedItem = device;
-            updating = false;
-            Status.Text = Wait;
-            return;
-        }
-        await UseDevice((Device)Devices.SelectedItem);
-    }
-
-    async Task UseDevice(Device d)
-    {
-        device = d;
-        places = [];
-        locked = false;
-        Phone.Reset("/sdcard");
-        Status.Text = "";
-        ShowDevice();
-        if (Drive != null) await Guard(async () =>
-        {
-            // Plugged in again: what was known of it may be of before.
-            if (d.Mtp && !queue.Busy) await MtpSide.For(d.Serial["mtp:".Length..]).Reset();
-            await LoadPlaces();
-            if (places.Count == 0)
-            {
-                locked = true;
-                ShowDevice();
-                return;
-            }
-            // The folder of last time may not exist on this device.
-            if (settings.DeviceFolder is { } last && (last == Folders.Drives || Folders.Inside(last, places)))
-                try { await Phone.Go(last); return; }
-                catch (Exception ex) when (ex is not OperationCanceledException) { }
-            // A camera or card reader may have no internal storage.
-            await Phone.Go(Folders.Inside("/sdcard", places) ? "/sdcard" : places[0].Path);
-        }, Phone);
-        // Files is all such a phone offers. Only from Home: whoever is elsewhere is busy there.
-        if (d is { Mtp: true } && Drive != null && Nav(settings.Page) == NavHome) NavFiles.IsChecked = true;
-        await OpenPage();
-    }
-
-    /// <summary>Reads the storages again. Whoever asks may be the first to notice that a drive is gone, so the pane follows here.</summary>
-    async Task LoadPlaces()
-    {
-        // Locked or gone meanwhile.
-        if (Drive is not { } drive) return;
-        var before = places;
-        places = await drive.Places(before, Token);
-        // Without an answer only the pinned folders get a button.
-        // Over MTP this would wait for the file being copied: what was known stays.
-        try { if (!(device is { Mtp: true } && queue.Busy)) common = await drive.Existing(places, Token); }
-        catch (IOException) { common = []; }
-        Phone.ShowShortcuts();
-        Phone.ShowCrumbs();
-        ShowPlaces();
-        bool Gone(string dir) => Folders.Gone(dir, before, places);
-        // The open folder left with its drive, or the open list has changed. With one storage left this leads to that one.
-        if (Phone.Dir == Folders.Drives || Gone(Phone.Dir)) await Phone.Go(Folders.Drives, remember: false);
-        Phone.Forget(Gone);
-    }
-
-    void ShowPlaces()
-    {
-        var root = Adb.Crumbs(Phone.Dir, places)[0].Path;
-        var cards = places.Select(p => new PlaceCard(p, p.Path == root)).ToList();
-        Places.ItemsSource = DevicePlaces.ItemsSource = cards;
-        Phone.ShowStores(cards);
-    }
-
-    async Task ConnectWireless()
-    {
-        search?.Cancel();
-        var d = new ConnectDialog(this, settings.Network);
-        if (d.ShowDialog() != true) return;
-        settings.Network = Reconnect.Remember(settings.Network, d.Connected);
-        Store();
-        // A search already under way would not know which device to prefer.
-        while (polling) await Task.Delay(50);
-        await FindDevices(d.Serial ?? d.Connected);
     }
 
     // ---- Running things ----
@@ -1131,340 +672,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         ErrorBar.Visibility = Visibility.Collapsed;
     }
 
-    void CancelClicked(object sender, RoutedEventArgs e)
-    {
-        if (working) stop?.Cancel();
-        else queue.Cancel();
-    }
-
-    record Job(Plan Plan, bool Now, string Name, string Detail, string Path, string Remove, bool Can);
-
-    // What the list shows, and whether it is open. Only the user opens it: by itself it would cover the next Copy button.
-    List<(Plan, bool)> listed = [];
-    bool queueOpen;
-    // The running job the user removed: it stays listed until it has cleaned up, and a second click must not reach the next one.
-    Plan stopping;
-
-    void ShowQueue()
-    {
-        var jobs = queue.Busy && !closing ? queue.Jobs : [];
-        if (jobs.Count == 0) queueOpen = false;
-        var waiting = jobs.Count(j => !j.Now);
-        QueueButton.Content = waiting > 0 ? L.T("Queue ({0})", waiting) : L.T("Queue");
-        QueueButton.Visibility = jobs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        // Green while something waits or the list is open: that is what draws the eye to it.
-        QueueButton.Style = (Style)FindResource(waiting > 0 || queueOpen ? "Primary" : "Outlined");
-        QueuePanel.Visibility = queueOpen ? Visibility.Visible : Visibility.Collapsed;
-        // Rebuilt only on a change: this runs twice a second and would take the keyboard's place away.
-        if (jobs.SequenceEqual(listed)) return;
-        listed = jobs;
-        var at = QueueList.IsKeyboardFocusWithin ? Enumerable.Range(0, QueueList.Items.Count).FirstOrDefault(i => Row(i)?.IsKeyboardFocusWithin == true) : -1;
-        QueueList.ItemsSource = jobs.Select(j => Describe(j.Plan, j.Now)).ToList();
-        if (at < 0 || jobs.Count == 0) return;
-        // Back to the same place for the keyboard; past a row that is cancelling, or up to Close when there is no other.
-        QueueList.UpdateLayout();
-        at = Math.Min(at, jobs.Count - 1);
-        if (!((Job)QueueList.Items[at]).Can) at++;
-        if (at < jobs.Count) Row(at)?.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
-        else QueueHide.Focus();
-    }
-
-    FrameworkElement Row(int i) => (FrameworkElement)QueueList.ItemContainerGenerator.ContainerFromIndex(i);
-
-    Job Describe(Plan plan, bool now)
-    {
-        // By the job's own route: it may be for another device than the one selected now.
-        var windows = plan.Route.ToWindows;
-        var place = windows ? L.T("This PC") : Devices.Items.Cast<Device>().FirstOrDefault(d => IsTarget(plan, d))?.Model;
-        var folder = plan.Target.TrimEnd('/', '\\').Split('/', '\\')[^1];
-        var to = place == null ? plan.Target : folder.Length == 0 ? place : place + ", " + folder;
-        var going = now && plan == stopping;
-        var what = going ? L.T("Cancelling") : now ? L.T("Copying now") : L.N(plan.Files.Count, "1 file", "{0} files");
-        return new(plan, now, plan.Label, what + " → " + to, plan.Target,
-            now ? L.T("Cancel this one") : L.N(plan.Files.Count, "Remove “{1}” (1 file)", "Remove “{1}” ({0} files)", plan.Label), !going);
-    }
-
-    void QueueClicked(object sender, RoutedEventArgs e)
-    {
-        queueOpen = !queueOpen;
-        ShowQueue();
-    }
-
-    void QueueHideClicked(object sender, RoutedEventArgs e)
-    {
-        QueueClicked(sender, e);
-        QueueButton.Focus();
-    }
-
-    void QueueKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Escape) return;
-        QueueHideClicked(sender, e);
-        e.Handled = true;
-    }
-
-    // The rows move up under the pointer, and focus moves to the next one: a double click or a held key must not take that too.
-    void QueueClickAgain(object sender, MouseButtonEventArgs e) => e.Handled = e.ClickCount > 1;
-
-    void QueueKeyHeld(object sender, KeyEventArgs e) => e.Handled = e.IsRepeat && e.Key is Key.Enter or Key.Space;
-
-    void QueueRemoveClicked(object sender, RoutedEventArgs e)
-    {
-        var job = (Job)((FrameworkElement)sender).DataContext;
-        queue.Remove(job.Plan);
-        if (job.Now) (stopping, listed) = (job.Plan, []);
-        ShowCopy();
-    }
-
-    void RetryClicked(object sender, RoutedEventArgs e)
-    {
-        // Not while something is being deleted, renamed or installed.
-        if (closing) return;
-        if (busy) { Status.Text = Wait; return; }
-        var plans = retry.ToList();
-        DismissError(sender, e);
-        foreach (var plan in plans)
-        {
-            // Wireless debugging picks another port each time it starts, and the job still holds the old one.
-            if (plan.Route.Serial is { } was && Serial is { } now && was != now && Reconnect.SamePlace(was, now))
-                plan.Route = plan.Route.ToWindows ? AdbSide.PullRoute(now) : AdbSide.PushRoute(now);
-            // The same phone in another USB port has another id.
-            // Its own id being back is enough; a phone without a serial number has nothing else.
-            var there = plan.Route.Device is not { } id ? null
-                : Devices.Items.Cast<Device>().Any(d => d.Serial == "mtp:" + id && d.Ready) ? id
-                : device is { Mtp: true, Ready: true, UsbSerial: { } number } shown && mtpSerials.GetValueOrDefault(id) == number ? shown.Serial["mtp:".Length..]
-                : null;
-            if (there != null)
-            {
-                // Not Drive: the phone may be locked right now, and the job must not be lost.
-                var files = new MtpFiles(there);
-                plan.Route = plan.Route.ToWindows ? files.Pull() : files.Push();
-            }
-            queue.Add(plan);
-        }
-        ShowCopy();
-    }
-
-    // ---- Changing things on this PC ----
-
-    async Task MakePcFolder()
-    {
-        var dir = Pc.Dir;
-        if (Dialog.AskName(this, L.T("New folder on this PC"), "", L.T("Create")) is not { } n) return;
-        await Task.Run(() => LocalFiles.MakeFolder(dir, n));
-        await Pc.Go(dir, select: n);
-    }
-
-    async Task RenamePc()
-    {
-        var dir = Pc.Dir;
-        if (Pc.Chosen is not [var x] || Dialog.AskName(this, L.T("Rename"), x.Name, L.T("Rename")) is not { } n || n == x.Name) return;
-        NotWhileCopying();
-        await Task.Run(() => LocalFiles.Rename(dir, x.Name, n));
-        await Pc.Go(dir, select: n);
-    }
-
-    async Task DeletePc()
-    {
-        var dir = Pc.Dir;
-        var chosen = Pc.Chosen;
-        if (chosen.Count == 0 || dir.Length == 0) return;
-        var bin = LocalFiles.HasRecycleBin(dir);
-        if (!Dialog.Confirm(this, bin ? L.N(chosen.Count, "Move 1 item to the Recycle Bin?", "Move {0} items to the Recycle Bin?") : L.N(chosen.Count, "Delete 1 item permanently?", "Delete {0} items permanently?"),
-            (bin ? "" : L.T("This drive has no Recycle Bin.") + "\n\n") + Names([.. chosen.Select(x => x.Name)]), bin ? L.T("Move to Recycle Bin") : L.T("Delete"))) return;
-        NotWhileCopying();
-        var ct = Token;
-        var window = new System.Windows.Interop.WindowInteropHelper(this).Handle;
-        try
-        {
-            ShowWork(true, L.T("Deleting"));
-            await Task.Run(() =>
-            {
-                foreach (var x in chosen)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    LocalFiles.Delete(Path.Combine(dir, x.Name), bin, window);
-                }
-            });
-        }
-        catch
-        {
-            // As on the device: a new limit, and a failed refresh must not hide what went wrong.
-            stop = new(15000);
-            try { await Pc.Go(dir); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException) { }
-            throw;
-        }
-        await Pc.Go(dir);
-        Status.Text = bin ? L.N(chosen.Count, "1 item moved to the Recycle Bin", "{0} items moved to the Recycle Bin") : L.N(chosen.Count, "1 item deleted", "{0} items deleted");
-    }
-
-    /// <summary>The strip with progress and Cancel, for anything longer than opening a folder.</summary>
-    void ShowWork(bool on, string name = "", string figures = "", double part = 0)
-    {
-        working = on;
-        Devices.IsEnabled = !on;
-        if (on) ShowStrip(name, figures, part);
-        else ShowCopy();
-        CommandManager.InvalidateRequerySuggested();
-    }
-
-    // The figures get the room they need and the name what is left, so that the time left is not cut off a small window.
-    void FitStrip(object sender, SizeChangedEventArgs e)
-    {
-        var room = StripColumn.ActualWidth - 24 - 80;
-        TransferFigures.MaxWidth = Math.Max(0, room - 120);
-        TransferName.MaxWidth = Math.Clamp(room - TransferFigures.ActualWidth, 120, 300);
-    }
-
-    void ShowStrip(string name, string figures = "", double part = 0, string cancel = null)
-    {
-        TransferStrip.Visibility = name == null ? Visibility.Collapsed : Visibility.Visible;
-        TransferName.Text = name;
-        TransferFigures.Text = figures;
-        Progress.Value = part;
-        CancelButton.Content = cancel ?? L.T("Cancel");
-        ShowQueue();
-        CancelButton.IsEnabled = !closing;
-        Taskbar.ProgressState = name == null ? TaskbarItemProgressState.None : part > 0 ? TaskbarItemProgressState.Normal : TaskbarItemProgressState.Indeterminate;
-        Taskbar.ProgressValue = part;
-        ShowFooter();
-    }
-
-    // A copy stays visible, and can be cancelled, when its device goes away.
-    void ShowFooter() => Footer.Visibility = Drive != null || queue.Busy || closing || working && adbInstallTried && Adb.Exe == null ? Visibility.Visible : Visibility.Collapsed;
-
-    // ---- Browsing ----
-
-    /// <summary>Offers Cancel when a folder takes long to open.</summary>
-    async Task<List<Entry>> Opening(Task<List<Entry>> list)
-    {
-        if (await Task.WhenAny(list, Task.Delay(1500)) != list && !working) ShowWork(true, queue.Busy && device is { Mtp: true } ? L.T("Waiting for the copy") : L.T("Opening the folder"));
-        return await list;
-    }
-
-    void PlaceClicked(object sender, RoutedEventArgs e) => OpenStore(((PlaceCard)((Button)sender).DataContext).Place.Path);
-
-    async void OpenStore(string path)
-    {
-        NavFiles.IsChecked = true;
-        await Act(() => Phone.Go(path), Phone);
-    }
-
-    // ---- Copying ----
-
-    internal static string Names(IReadOnlyCollection<string> n) => string.Join("\n", n.Take(8)) + (n.Count > 8 ? "\n" + L.N(n.Count - 8, "and 1 more", "and {0} more") : "");
-
-    // By the jobs there are now: the last progress report can be behind, and Cancel drops them all.
-    string CancelAll() => queue.Jobs.Count > 1 ? L.T("Cancel all") : null;
-
-    /// <summary>Progress of the copy queue, unless the strip is needed for something else.</summary>
-    void ShowCopy()
-    {
-        ShowQueue();
-        if (working || closing) return;
-        var on = queue.Busy;
-        if (on != copying) CommandManager.InvalidateRequerySuggested();
-        copying = on;
-        if (!on) ShowStrip(null);
-        else if (queue.Current is not { } p) ShowStrip(L.T("Preparing to copy"), cancel: CancelAll());
-        else
-        {
-            var figures = L.T("{0} of {1}", Format.Size(p.Done), Format.Size(p.Total));
-            if (p.Speed >= 1) figures += $", {Format.Size((long)p.Speed)}/s";
-            if (p.Eta is { } eta) figures += ", " + L.T("{0} left", Format.Time(eta));
-            var name = p.Count > 1 ? L.T("Copying ({1} of {2}) {0}", p.File, p.Index, p.Count) : L.T("Copying {0}", p.File);
-            ShowStrip(name, figures, p.Total > 0 ? Math.Clamp((double)p.Done / p.Total, 0, 1) : 0, CancelAll());
-        }
-    }
-
-    async Task ShowFinished()
-    {
-        if (busy || closing || !queue.Finished.TryDequeue(out var r)) return;
-        var plan = r.Plan;
-        // Reported whatever happens to the refresh: the device may be gone.
-        if (r.Problem) { ShowError(r.Message); copyFailed = true; }
-        else
-        {
-            var done = Status.Text = r.Message.Replace("\n", ". ");
-            // Old news after a while, counted from the latest copy. A note of skipped files stays.
-            forget.Stop();
-            news = done;
-            if (!r.Keep) forget.Start();
-        }
-        if (r.Retry != null) retry.Add(r.Retry);
-        RetryButton.Visibility = retry.Count > 0 && copyFailed ? Visibility.Visible : Visibility.Collapsed;
-        if (plan.Route.ToWindows)
-        {
-            if (plan.Target == Pc.Dir) await Guard(() => Pc.Go(Pc.Dir));
-        }
-        // Over MTP the list waits for the file being sent, so it is read again when the queue is done.
-        else if (IsTarget(plan, device) && device.Mtp && queue.Busy) stale = true;
-        else if (IsTarget(plan, device))
-            await Guard(async () =>
-            {
-                await LoadPlaces();
-                if (plan.Target == Phone.Dir) await Phone.Go(Phone.Dir);
-            });
-        if (stale && !queue.Busy && device is { Mtp: true })
-        {
-            stale = false;
-            await Guard(async () =>
-            {
-                await LoadPlaces();
-                if (Drive != null) await Phone.Go(Phone.Dir);
-            });
-        }
-    }
-
-    static bool IsTarget(Plan plan, Device d) =>
-        d != null && (plan.Route.Device is { } id ? d.Serial == "mtp:" + id : d.Serial == (plan.Route.To as AdbSide)?.Serial);
-
-    /// <summary>Scans, asks about anything that would be left out or replaced, then queues the copy.</summary>
-    async Task Transfer(Route route, IReadOnlyList<string> sources, string to)
-    {
-        if (sources.Count == 0) return;
-        var ct = Token;
-        ShowWork(true, L.T("Checking files"));
-        // Reading a PC folder can block, and cancelling must not wait for it.
-        var plan = await Task.Run(() => Plan.Prepare(route, sources, to, ct)).WaitAsync(ct);
-        ShowWork(false);
-        if (plan.Skipped.Count > 0 && !Dialog.Confirm(this, L.N(plan.Skipped.Count, "1 item cannot be copied", "{0} items cannot be copied"), Names(plan.Skipped), L.T("Copy the rest"), loses: false)) return;
-        if (plan.Conflicts.Count > 0)
-        {
-            if (Dialog.AskReplace(this, plan.Conflicts.Count == 1 ? L.T("This file already exists") : L.T("{0} files already exist", plan.Conflicts.Count),
-                Names([.. plan.Conflicts.Keys.Select(route.To.NameOf)]) + "\n\n" + L.T("Changed (a newer date, or another size with the same date): {0} of {1}.", plan.Changed.Count, plan.Conflicts.Count)
-                + (plan.Newer > 0 ? "\n" + L.T("Newer at the destination: {0}. “Only changed” keeps those, “Replace all” does not.", plan.Newer) : "") + "\n" + L.T("Each file is only replaced once its new copy is complete.")) is not { } replace) return;
-            plan.Overwrite = replace != Replace.None;
-            plan.ChangedOnly = replace == Replace.Changed;
-        }
-        if (plan.Files.Count + plan.Dirs.Count == 0) { Status.Text = L.T("Nothing to copy"); return; }
-        if (closing) return;
-        queue.Add(plan);
-        ShowCopy();
-    }
-
-    // The list of drives is no folder; the buttons are off there, and this holds for anything that slips past them.
-    Task Upload(string[] files) => Phone.Dir == Folders.Drives ? Task.CompletedTask : Transfer(Drive.Push(), files, Phone.Dir);
-
-    async Task PickFiles()
-    {
-        var d = new OpenFileDialog { Multiselect = true, Title = L.T("Upload to {0}", Phone.Dir) };
-        if (d.ShowDialog(this) == true) await Upload(d.FileNames);
-    }
-
-    async Task PickFolder()
-    {
-        var d = new OpenFolderDialog { Title = L.T("Upload to {0}", Phone.Dir) };
-        if (d.ShowDialog(this) == true) await Upload([d.FolderName]);
-    }
-
-    async Task DownloadChosen()
-    {
-        var chosen = Phone.ChosenPaths;
-        var d = new OpenFolderDialog { Title = L.T("Download to") };
-        if (d.ShowDialog(this) == true) await Transfer(Drive.Pull(), chosen, d.FolderName);
-    }
-
     // ---- From Home ----
 
     async Task PickToSend()
@@ -1475,7 +682,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     async Task PickApk()
     {
-        var d = new OpenFileDialog { Multiselect = true, Title = L.T("Install an app"), Filter = "APK|*.apk" };
+        var d = new OpenFileDialog { Multiselect = true, Title = L.T("Install an app"), Filter = "APK|*.apk;*.apks;*.apkm" };
         if (d.ShowDialog(this) == true) await InstallApks(d.FileNames);
     }
 
@@ -1483,7 +690,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     async Task Send(string[] files)
     {
         if (Serial == null) return;
-        var apks = files.Where(f => Adb.IsApk(f) && File.Exists(f)).ToArray();
+        var apks = files.Where(Adb.Installable).ToArray();
         // The copy first: it only joins the queue, and an install that fails must not lose it.
         await Transfer(AdbSide.PushRoute(Serial), [.. files.Except(apks)], "/sdcard/Download");
         await InstallApks(apks);
@@ -1494,7 +701,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var ok = Serial != null && !busy && !working && !closing && e.Data.GetDataPresent(DataFormats.FileDrop) && !e.Data.GetDataPresent(DeviceFiles);
         e.Effects = ok ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
-        if (ok) Status.Text = L.T("Release to send to the device");
+        if (!ok) return;
+        Status.Text = L.T("Release to copy to the device");
+        DropZone.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Selected");
     }
 
     async void DropSend(object sender, DragEventArgs e)
@@ -1522,7 +731,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         try
         {
-            Clipboard.SetText(string.Join(Environment.NewLine, facts.Select(f => $"{f.Label}: {f.Value}")));
+            Clipboard.SetText(string.Join(Environment.NewLine, facts
+                // These details get pasted into forums and bug reports.
+                .Where(f => f.Label != L.T("Serial number") && f.Label != L.T("IP address")).Select(f => $"{f.Label}: {f.Value}")));
             Status.Text = L.T("Copied");
         }
         // Another program is using the clipboard.
@@ -1574,7 +785,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (e.Data.GetDataPresent(DataFormats.FileDrop)) DropApk(sender, e);
     }
 
-    void DragApkLeft(object sender, DragEventArgs e) => Status.Text = "";
+    void DragApkLeft(object sender, DragEventArgs e)
+    {
+        Status.Text = "";
+        DropZone.Fill = null;
+    }
 
     async void DropApk(object sender, DragEventArgs e)
     {
@@ -1605,11 +820,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var serial = Serial;
         if (serial == null || files.Length == 0) return;
         // A folder can be called x.apk too: copied over, it would stay on the device.
-        if (await Task.Run(() => files.FirstOrDefault(f => !File.Exists(f))) is { } missing) throw new IOException(L.T("{0} (not found)", Path.GetFileName(missing)));
+        if (await Task.Run(() => files.FirstOrDefault(f => !Adb.Installable(f))) is { } missing) throw new IOException(L.T("{0} (not found)", Path.GetFileName(missing)));
         var names = Names([.. files.Select(Path.GetFileName)]);
         if (!Dialog.Confirm(this, L.T("Install on {0}?", device.Model), names + (from == null ? "" : "\n" + from) + "\n\n" + L.T("An app already installed is updated and keeps its data. Only install apps you trust."), L.T("Install"), loses: false)) return;
         reopen = true;
         var model = device.Model;
+        List<string> failed = [];
         for (var i = 0; i < files.Length; i++)
         {
             var (file, name) = (files[i], Path.GetFileName(files[i]));
@@ -1618,72 +834,19 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             var clock = System.Diagnostics.Stopwatch.StartNew();
             var copying = L.T("Copying {0} to {1}", name, model);
             ShowWork(true, copying, which + Format.Size(size));
-            await Adb.Install(serial, file, Token, copied =>
+            try
             {
-                if (copied is { } done) ShowWork(true, copying, which + Moved(done, size, clock.Elapsed), size > 0 ? Math.Min(1, (double)done / size) : 0);
-                else ShowWork(true, L.T("Installing {0} on {1}", name, model), which + L.T("The device is installing it. This can take a minute."), 1);
-            });
+                await Adb.Install(serial, file, Token, copied =>
+                {
+                    if (copied is { } done) ShowWork(true, copying, which + Moved(done, size, clock.Elapsed), size > 0 ? Math.Min(1, (double)done / size) : 0);
+                    else ShowWork(true, L.T("Installing {0} on {1}", name, model), which + L.T("The device is installing it. This can take a minute."), 1);
+                });
+            }
+            // The others are still tried.
+            catch (IOException ex) { failed.Add(ex.Message); }
         }
+        if (failed.Count > 0) throw new IOException(string.Join("\n", failed));
         Status.Text = files.Length == 1 ? L.T("Installed {0}", Path.GetFileName(files[0])) : L.T("Installed {0} apps", files.Length);
     }
 
-    // ---- Changing things on the device ----
-
-    // Asked again right before the change: the buttons may not know yet.
-    void NotWhileCopying()
-    {
-        if (queue.Busy) throw new IOException(L.T("Wait for the copy to finish, or cancel it first."));
-    }
-
-    async Task MakeFolder()
-    {
-        var dir = Phone.Dir;
-        var n = Dialog.AskName(this, L.T("New folder"), "", L.T("Create"));
-        if (n == null) return;
-        NotWhileCopying();
-        if (!Adb.ValidName(n)) throw new IOException(L.T("That name is not allowed."));
-        await Drive.MakeFolder(dir, n, Token);
-        await Phone.Go(dir, select: n);
-    }
-
-    async Task RenameChosen()
-    {
-        if (Drive == null || Phone.Chosen is not [var x]) return;
-        var dir = Phone.Dir;
-        if (Adb.Protected(dir)) throw new IOException(L.T("Items in this folder cannot be renamed here."));
-        var n = Dialog.AskName(this, L.T("Rename"), x.Name, L.T("Rename"));
-        if (n == null || n == x.Name) return;
-        NotWhileCopying();
-        if (!Adb.ValidName(n)) throw new IOException(L.T("That name is not allowed."));
-        await Drive.Rename(dir, x.Name, n, Token);
-        await Phone.Go(dir, select: n);
-    }
-
-    async Task DeleteChosen()
-    {
-        var chosen = Phone.Chosen;
-        var dir = Phone.Dir;
-        if (Drive == null || chosen.Count == 0) return;
-        if (Adb.Protected(dir)) throw new IOException(L.T("Items in this folder cannot be deleted here."));
-        if (!Dialog.Confirm(this, L.N(chosen.Count, "Delete 1 item from the device?", "Delete {0} items from the device?"), L.T("This can’t be undone.") + "\n\n" + Names([.. chosen.Select(x => x.Name)]), L.T("Delete"))) return;
-        NotWhileCopying();
-        try
-        {
-            for (int i = 0; i < chosen.Count; i++)
-            {
-                ShowWork(true, L.T("Deleting {0}", chosen[i].Name), L.T("{0} of {1}", i + 1, chosen.Count), (double)i / chosen.Count);
-                await Drive.Delete(Adb.Join(dir, chosen[i].Name), Token);
-            }
-        }
-        catch
-        {
-            // A new limit: the old one may be cancelled, and a device that is gone must not hang the refresh.
-            stop = new(15000);
-            try { await Phone.Go(dir); } catch (Exception ex) when (ex is IOException or OperationCanceledException) { }
-            throw;
-        }
-        await LoadPlaces();
-        await Phone.Go(dir);
-        Status.Text = L.N(chosen.Count, "1 item deleted", "{0} items deleted");
-    }
 }

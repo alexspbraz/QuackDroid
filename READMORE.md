@@ -14,6 +14,8 @@ A Windows app for managing an Android device over USB or Wi-Fi: files, apps, cle
 - Copies run in the background, one after another, with speed and time left. You can cancel one, remove waiting ones and retry failed ones.
 - If files already exist, choose to replace all, replace only changed ones, or skip. A file counts as changed when the source is newer, or has the same date and a different size. A newer file at the destination is kept.
 - With USB and Wi-Fi both connected, several big files are split between them, about 1.5 times as fast.
+- Copy, cut and paste with Ctrl+C, X and V. Within the device this copies or moves without going through the PC, and never replaces anything: a taken name gets "(2)". Needs USB debugging.
+- Double-click a file to open it. A file from the device is copied to the Windows temp folder first. Pictures, video, sound, PDF and text files open from there, read only; any other kind is only shown in Explorer.
 - Rename, delete and create folders on both sides. Files deleted on the PC go to the Recycle Bin if the drive has one.
 - Search inside subfolders, see folder sizes and pin the folders you use often. Right-click a folder button to unpin or hide it.
 - One-click buttons and short descriptions for Android's standard folders.
@@ -27,15 +29,16 @@ A phone on USB with **File transfer** selected shows up on the Files page. You c
 ### Apps
 
 - Install APKs: drop them on Home, the Apps page or the left menu, pick them with a button, or right-click them in the PC pane.
+- Apps in several parts install too: a `.apks` or `.apkm` file with the parts at its top level, or a folder with `base.apk`, as **Save APK** makes.
 - Installed apps with icons, names and versions: open, uninstall or save the APK. A small helper reads them on the device and is removed afterwards (`src/helper/AppNames.java`).
 - My apps: add a public GitHub repository and install the APK from its newest release, matched to the device's processor.
 
 ### Optimize
 
-- Removes preinstalled apps from a hand-picked list. Apps that take a feature with them are listed separately, under **You lose a feature**.
+- Turns off preinstalled apps from a hand-picked list. Apps that take a feature with them are listed separately, under **You lose a feature**.
 - Lists for Android TV and for phones from Xiaomi (with Redmi and POCO), Samsung, Oppo, Realme, OnePlus, Motorola, vivo, iQOO, Huawei, Honor, Google Pixel, Sony, Asus, LG, Nokia, TCL, Alcatel, Lenovo, ZTE, nubia, Tecno, Infinix and itel. Other phones get the common apps.
 - Apps are turned off. If the maker blocks that, a preinstalled app is removed for your user only and its data is kept (Android 11 or later). Apps that hold your own data, such as notes or health, are never removed this way. **Restore** brings the app back in both cases.
-- Blocks ads with AdGuard's Private DNS (Android 9 or later); YouTube ads stay. If AdGuard can't be reached when you turn it on, the old setting comes back. Turning it off returns to Android's default, not to another provider you had before.
+- Blocks ads with AdGuard's Private DNS (Android 9 or later); YouTube ads stay. If AdGuard can't be reached when you turn it on, the old setting comes back. Turning it off puts back the DNS setting you had before.
 - Sets the animation speed. Clears app caches (not on Android 7).
 
 ### Screen and remote
@@ -49,7 +52,8 @@ A phone on USB with **File transfer** selected shows up on the Files page. You c
 
 - Home has shortcuts for a screenshot, the live screen, camera photos and installing an app. Files dropped there go to the device's Download folder.
 - Device details, with a button to copy them.
-- Live device log, filtered by severity, text or crashes, and saved on request.
+- Live device log (the **Logs** button on the Device page), filtered by severity, text or crashes, and saved on request.
+- Ctrl+1 to 7 opens a page, F6 switches between the two file lists.
 - Connect over Wi-Fi, pair by QR code or pairing code (Android 11 or later), and reconnect with one click.
 - Remembers its window, folders and Wi-Fi devices. A Wi-Fi device that disconnects is reconnected, even if its port changed.
 - Light, dark or system theme, accent colours, and languages ([add your own](TRANSLATING.md)).
@@ -62,7 +66,7 @@ Works with phones, tablets, handhelds and Android TV running Android 7 or later,
 - Android TV: turn on USB or Network debugging in Developer options and connect to the TV's IP address.
 - Some phones need their maker's USB driver on Windows before they appear over USB.
 - Screen recording is not available on every TV, and protected video shows as black.
-- Phones and tablets with Android 10 or older have no Wireless debugging. Use USB, or connect by USB once, run `adb tcpip 5555` and then connect to its IP address.
+- Phones and tablets with Android 10 or older have no Wireless debugging. Use USB, or connect by USB once, run `adb tcpip 5555` and then connect to its IP address. That port is not encrypted: do this only on a network you trust, and restart the phone afterwards.
 
 The app asks before replacing or deleting anything. Deleting on the device is permanent: there is no recycle bin. On the PC, drives without a Recycle Bin (USB sticks, network drives) also delete for good, and the question says so.
 
@@ -74,8 +78,8 @@ No telemetry and no account.
 
 What goes over the network:
 
-- **Updates:** at start, the app asks GitHub for a newer version and downloads it. You can turn off the check or the download. The download is checked against the published SHA-256, which catches a damaged file but not a tampered release: the app is not code signed.
-- **Get apps:** asks GitHub about your listed repositories, without signing in, at most once every five minutes for each. It downloads an APK when you press Install.
+- **Updates:** at start, the app asks GitHub for a newer version and downloads it. You can turn off the check or the download. The download is checked against the published SHA-256 and a signature only the author can make. The app is not code signed for Windows.
+- **From GitHub:** asks GitHub about your listed repositories, without signing in, at most once every five minutes for each. It downloads an APK when you press Install.
 - **Block ads:** sets the device, not the PC, to use AdGuard's DNS (dns.adguard-dns.com). AdGuard then sees the names the device looks up, until you turn it off. When you turn it on, the device tests it by looking up a random name at sslip.io or nip.io and pinging 1.1.1.1.
 - **Reconnecting:** to find a Wi-Fi device, the app pings its local address and may search it for the open port (30000 to 60999). It does this after QR pairing and, for devices you used before, at start, for two minutes after a disconnect, and when you return to the window.
 - **Tools:** adb talks to your devices. scrcpy starts for the live screen and, if installed, for recording. winget downloads either one if you agree.
@@ -89,7 +93,7 @@ In `%LOCALAPPDATA%\QuackDroid` it keeps:
 
 The device log is only kept in memory, unless you press Save to PC. A saved log can hold personal data that apps wrote: read it before you share it.
 
-Thumbnails of pictures on the device, a screenshot on its way to your folder, and an APK from GitHub on its way to the device are kept briefly in the Windows temp folder, then deleted.
+Thumbnails of pictures on the device, files you open from the device (deleted at a later start, after a day), parts of an app being installed, and an APK from GitHub on its way to the device are kept briefly in the Windows temp folder, then deleted.
 
 ## Requirements
 
@@ -111,6 +115,7 @@ Thumbnails of pictures on the device, a screenshot on its way to your folder, an
 - Without USB debugging: copying, replacing, renaming and deleting were tried on a Retroid Pocket 6 (Android 13), with USB debugging on but ADB hidden from the app. Writing to its SD card worked, and so did pulling the cable during an upload, a download and a replace, then finishing with Retry. Once, Windows did not list the device again after replugging; choosing No data transfer and then File transfer on the device brought it back. Locked screens, a second phone and other devices' behaviour were only simulated. With USB debugging off, copying, replacing and renaming were tried on both its internal storage and its SD card.
 - Network folders: copying was tried; signing in to a protected share was not.
 - Windows high contrast: checked on the Files page only. Narrator: not tested yet.
+- Copying and moving within the device, and saving and reinstalling an app: emulators with Android 7 and 16. Installing an app that really has several parts, and opening a file from a device, have not been tried.
 - The app is not code signed, so Windows SmartScreen warns the first time you run it.
 
 ## Build

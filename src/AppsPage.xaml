@@ -5,11 +5,12 @@
   <DockPanel Margin="24,16">
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
       <Button x:Name="RefreshButton" DockPanel.Dock="Right" Style="{StaticResource Tool}" Tag="&#xE72C;" Command="{Binding Refresh}" ToolTip="{local:T 'Read the list again'}" AutomationProperties.Name="{local:T 'Refresh the app list'}" />
+      <Button x:Name="InstallTop" DockPanel.Dock="Right" Style="{StaticResource Outlined}" Tag="&#xE710;" Content="{local:T 'Install APK'}" Margin="0,0,8,0" />
       <StackPanel Orientation="Horizontal">
         <Border Style="{StaticResource Segments}">
           <StackPanel Orientation="Horizontal">
             <RadioButton x:Name="InstalledTab" GroupName="AppViews" Style="{StaticResource Segment}" Content="{local:T 'Installed apps'}" Checked="ViewChosen" />
-            <RadioButton x:Name="GetTab" GroupName="AppViews" Style="{StaticResource Segment}" Content="{local:T 'Get apps'}" Checked="ViewChosen" />
+            <RadioButton x:Name="GetTab" GroupName="AppViews" Style="{StaticResource Segment}" Content="{local:T 'From GitHub'}" Checked="ViewChosen" />
           </StackPanel>
         </Border>
         <TextBlock x:Name="Count" Style="{StaticResource Live}" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" Margin="10,0,0,0" />

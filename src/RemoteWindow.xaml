@@ -13,7 +13,7 @@
       <Border Style="{StaticResource CaptureRow}" Padding="6" Margin="0,0,0,12">
         <UniformGrid Rows="3" Columns="3">
           <Border />
-          <Button x:Name="UpKey" Style="{StaticResource Tool}" Height="64" Margin="4" Padding="0" Tag="&#xE70E;" CommandParameter="19" Click="Clicked" ToolTip="{local:T 'Up'}" AutomationProperties.Name="{local:T 'Up'}" />
+          <Button x:Name="UpKey" Style="{StaticResource Tool}" Height="64" Margin="4" Padding="0" Tag="&#xE70E;" CommandParameter="19" Click="Clicked" ToolTip="{local:T 'Up arrow'}" AutomationProperties.Name="{local:T 'Up arrow'}" />
           <Border />
           <Button x:Name="LeftKey" Style="{StaticResource Tool}" Height="64" Margin="4" Padding="0" Tag="&#xE76B;" CommandParameter="21" Click="Clicked" ToolTip="{local:T 'Left'}" AutomationProperties.Name="{local:T 'Left'}" />
           <Button x:Name="OkKey" Style="{StaticResource Primary}" Height="64" Margin="4" Padding="0" Content="{local:T 'OK'}" CommandParameter="23" Click="Clicked" ToolTip="{local:T 'OK (Enter)'}" />
